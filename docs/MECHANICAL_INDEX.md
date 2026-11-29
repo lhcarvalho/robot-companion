@@ -51,3 +51,6 @@ The exact Waveshare ESP32-P4-Module-DEV-KIT STEP was downloaded and parsed by Ca
 
 ## Mobile base option — 2026-11-23
 [Mobile differential-drive concept V01](../mechanics/MOBILE_BASE_DIFFERENTIAL_V01.md) · [2D SVG](diagrams/mobile-base-differential-v01.svg). Two driven wheels plus passive support, generic torso cradle. Diagram is **not to scale**, and engineering size ranges are illustrative, not validated or print-ready. Next 3D CAD needs a new `_vNN.scad` with matching exports, after actual motor and base interfaces are sized.
+
+## Industrial-reference V03 — 2026-11-29
+[Design industrial V01](design/INDUSTRIAL_DESIGN_V01.md) · [CAD source](../mechanics/cad/industrial_reference_core_mobile_v03.scad) · [PNG](../mechanics/exports/industrial_reference_core_mobile_v03.png) · [GLB](../mechanics/exports/industrial_reference_core_mobile_v03.glb) · [STL](../mechanics/exports/industrial_reference_core_mobile_v03.stl). Shared rounded-square head/core + cosmetic differential-wheel/track-like base prototype. **Only aesthetic proxy**; no tested motor/connector/frame or actual Nano board fit. True LCD active area **40.8 × 30.6 mm**, distinct from dark cosmetic face panel. Exports are required before merging.

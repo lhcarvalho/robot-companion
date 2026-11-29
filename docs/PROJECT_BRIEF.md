@@ -46,3 +46,6 @@ See [STATUS](STATUS.md), [ROADMAP](ROADMAP.md), [DECISIONS](DECISIONS.md), [OPEN
 
 ## Modular power / base architecture (decision 2026-11-21)
 The shared head+P4 electronics assembly must operate from an externally powered bench stand for prototyping. Main energy storage belongs exclusively in the interchangeable desk/mobile base, not in the shared core. Different bases may have different batteries, with the same protected regulated output and a defined mechanical connector. Live swapping is not part of the first prototype. See [ADR-001](adr/ADR-001-modular-base-power.md).
+
+## Accepted industrial visual reference — 2026-11-29
+The product owner supplied a **specific visual reference image** showing a warm-white, soft rounded-square oversized head, dark face with aqua eyes, small centered camera above face, subtle top touch and compact base with black track-like side modules. This governs aesthetic direction; mechanical mobility and wheel/track choices are independent. See [Industrial Design V01](design/INDUSTRIAL_DESIGN_V01.md). Actual 2-inch IPS screen active area (40.8×30.6 mm) is notably smaller than desired wide face; solve this tradeoff with physical optical test rather than fake display dimensions.
