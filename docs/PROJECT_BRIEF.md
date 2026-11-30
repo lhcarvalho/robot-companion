@@ -10,7 +10,7 @@
 - **Offline principle:** physical control, safety stop, expressions and supported lightweight perception should work without cloud connectivity. **Do not promise offline LLM-level conversations or full-house SLAM on P4 alone.**
 
 ## Priorities
-1. Fit and electrical integrity of P4+C6, camera, LCD, audio and moving neck.
+1. Fit and electrical integrity of the Nano P4+C5, camera, LCD, audio and moving neck.
 2. Produce demonstrable bench prototype before final 3D printed cosmetics.
 3. Real-time motor/servo safety independent of LLM/cloud/network.
 4. Modular software, body/base connectors and maintainable build documentation.
@@ -22,8 +22,8 @@
 - Rounded-square head, proposed 105 W × 85 H × 60 D mm.
 - **Purchased, awaiting delivery (2026-11-24): Waveshare 2-inch IPS SPI LCD (240×320)**; exact controller, connectors and mounting need verification. The 2.4-inch ILI9341 baseline driver and CAD are historical.
 - Waveshare RPi Camera (B), OV5647, CSI-2.
-- Pan/tilt concept using two MG90S *candidate* servos, pan ±45°, tilt ±20° *targets only*.
-- ESP-IDF; ESP-DL/ESP-WHO for supported vision, LVGL for animations, C6 for connectivity, optional server for advanced AI.
+- Pan/tilt using two purchased Feetech HD-1910-C001 TTL bus servos. Earlier angle targets are provisional; check brackets, torque and cable travel.
+- ESP-IDF; ESP-DL/ESP-WHO for supported vision, LVGL for animations, C5 for connectivity on the purchased Nano, optional server for advanced AI.
 - Desktop torso dimensions and PCB fit remain OPEN; existing CAD dimensions are mockups.
 
 ## Non-goals for current milestone

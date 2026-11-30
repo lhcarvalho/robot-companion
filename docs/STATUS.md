@@ -1,10 +1,16 @@
-# Project status — 2026-11-20
+# Project status | 2026-11-29
 
 **Phase:** concept engineering / packaging feasibility, **NOT** assembly-ready.
 **Last merged technical milestones:** official Waveshare STEP retrieved and measured (PRs #19/#22), preliminary P6 pin map (#21), SPI ILI9341 driver compiles (#20), Waveshare kit BOM/first power checklist (#23). CAD desk V02 (#24) merged with matching PNG/STL/GLB generated and verified.
 **No physical component installation, electrical bench test, validated complete CAD assembly, motor calibration, or printed enclosure is recorded in this repository. The baseline firmware DOES compile in GitHub Actions for ESP32-P4; physical bring-up is still untested.** If any happened elsewhere, require evidence before updating status.
 
-## What was completed
+## Current baseline
+- See the [final purchase baseline](../bom/PROCUREMENT_2026-11-29.md). The domestic orders are paid per owner, with delivery and inspection not verified. The Nano Kit A and 2-inch LCD were already ordered; the two Feetech servos and MPU6050 / I²C multiplexer were already purchased.
+- Build a full-scale cardboard mockup before new enclosure CAD. Start at 150 mm: 88 mm head + 18 mm removable spacer + 44 mm base, then try a 35 mm spacer to compare the 167 mm V03 silhouette. These are comparison dimensions, not mounting geometry. Keep the continuous dark face and represent the exact 40.8 × 30.6 mm emitting area, centered camera, USB-C access, battery latch and removable keyed harness.
+- On receipt, inspect board/kit identifiers and measure actual geometry. Bring up the Nano and LCD, CSI, audio and connectivity individually on the bench. Test native touch on actual shell material. Measure each Feetech unloaded, then under restrained motion on a separate current-limited supply before sizing battery distribution. Test ToF bare before putting it behind a window; bench-characterize TCRT5000 at installed clearance and floor finishes with motors off before using it for cliff sensing.
+- No wheel motors/driver, holder, regulators, connector selection or mechanical integration has been validated. Desktop first; bumper, local stop and cliff tests remain required before mobile operation.
+
+## What was completed (historical checkpoints)
 | PR | Content | State | Evidence |
 |---|---|---|---|
 | [#1](https://github.com/lhcarvalho/robot-companion/pull/1) | Camera OV5647 selection, MIPI cable and risk checklist | Merged | docs/hardware/camera-selection.md |
@@ -19,7 +25,7 @@
 - **Camera moving FFC cable through pan/tilt neck** is the top mechanical risk.
 - Screen's SPI GPIO mapping, power/backlight and simultaneous camera + screen + audio operation are not bench-tested.
 - Servo safe operating torque, head mass and power budget are unknown.
-- LCD, camera, servos, power parts and speakers have not been marked ordered or received.
+- Procurement and engineering validation are tracked separately. No physical fit or hardware test evidence is recorded for the purchased parts.
 
 ## Parallel tasks opened
 - [#5 — Mechanical STEP + moving-neck fit](https://github.com/lhcarvalho/robot-companion/issues/5)
@@ -27,7 +33,7 @@
 - [#7 — ESP-IDF firmware scaffold + smoke tests](https://github.com/lhcarvalho/robot-companion/issues/7)
 
 ## Current next action
-Acquire/import official dimensioned STEP of Waveshare board, camera and LCD drawings; determine actual 3D collision-free placement and moving-cable route, while an independent electrical agent verifies GPIO/power allocation. See [ROADMAP](ROADMAP.md) and [TASKS](TASKS.md).
+Make the 1:1 cardboard mockup and, once components arrive, measure the actual Nano, LCD, servos and battery before committing to fit-critical CAD or pin/power assignments. See [ROADMAP](ROADMAP.md) and [TASKS](TASKS.md).
 
 ## Handoff recipe for a model with zero chat history
 1. Read root [README](../README.md) and [AGENTS.md](../AGENTS.md).

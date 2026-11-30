@@ -24,7 +24,7 @@
 | Waveshare ESP32-P4-NANO-WIFI6-DB Kit A | ESP32-P4 + ESP32-C5, OV5647, microphone, speaker, connectors; actual PCB dimension and ports must be measured/verified | **Placeholder only**; older Module-DEV-KIT STEP cannot justify fit |
 | Waveshare 2inch LCD Module IPS SPI SKU 17344 | **58.0 × 35.0 mm** PCB module; **40.8 × 30.6 mm** active area in landscape; ST7789VW | Actual luminous face area limited to 40.8 × 30.6 mm, unless a different display is selected |
 | OV5647 RPi Camera (B) | Kit accessory, lens dimension and CSI cable routing need physical verification | Position target centered ABOVE facial opening, not mounting validated |
-| 2× MG90S servo | Candidate, not purchased/torque-confirmed | Pan and tilt hidden, only after head mass and flex cable fatigue assessment |
+| 2 × Feetech HD-1910-C001 | Selected and purchased; bus, current and torque margin not bench-tested | Pan and tilt hidden; prior MG90S geometry is not interchangeable |
 | 8Ω / 2W speaker | Included with Kit A | Size and acoustic outlet still unverified |
 
 Manufacturer LCD: https://www.waveshare.com/2inch-lcd-module.htm  
@@ -57,7 +57,7 @@ Different bases (desk powered stand, mobile wheel M01, future track base) must a
 2. Measure actual 2-inch LCD module edges, mounting-hole locations, connector and screen active-area optical offset; test horizontal orientation on SPI driver.
 3. Create integrated 3D volumes: Nano PCB, LCD, lens, speaker, motor neck, cables and min bend radii; verify no collisions, practical internal screws and service access.
 4. Confirm whether screen emitting area is sufficient for reference-like eyes at ordinary viewing distance. This is a **high-priority aesthetic risk**.
-5. Prototype printed head segment with shell finish, flush touch electrode zone and real screen behind black window.
+5. Start with a full-scale cardboard mockup for proportions and access; then test a head material sample with the concealed capacitive electrode and test the real screen behind the dark window.
 6. Measure CG, tip stability and servo torque; validate cable cyclic motion and separate protected servo rail.
 7. After verified envelope, create shell panels, fasteners, cable strain relief and print-ready CAD at a later revision. Do not mark V03 as production-ready.
 

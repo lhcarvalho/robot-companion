@@ -15,21 +15,21 @@ A modular hobby **AI companion robot** designed for a desk and, later, a detacha
 | [Decision register](docs/DECISIONS.md) | Selected vs provisional vs unresolved choices |
 | [Open questions and risks](docs/OPEN_QUESTIONS.md) | Blockers and required evidence |
 | [System architecture](docs/ARCHITECTURE.md) | Hardware/software boundaries and interactions |
-| [BOM](bom/BOM.csv) | Item-by-item selection and verification states |
+| [BOM](bom/BOM.csv) · [Purchase baseline](bom/PROCUREMENT_2026-11-29.md) | Selected and bought parts; bench quantities and items still open |
 | [CAD / drawings index](docs/MECHANICAL_INDEX.md) | Models and diagrams with maturity notes |
 | [Tasks / agent lanes](docs/TASKS.md) | Parallel work packages and ownership |
 | [Agent onboarding](AGENTS.md) / [Contribution guide](CONTRIBUTING.md) | How AI agents and people contribute without conflicts |
 
 ## At a glance
-- **Compute:** Waveshare ESP32-P4-Module-DEV-KIT with ESP32-C6 connectivity; kit A with matching OV5647 MIPI-CSI camera/cable is a candidate.
-- **Face:** Waveshare 2.4-inch ILI9341 SPI LCD, OV5647 camera above display.
-- **Form:** rounded-square head, proposed 105×85×60 mm; full robot target 150 mm.
-- **Actuation:** pan/tilt neck, 2 × MG90S candidate servos; fixed electronics in torso.
-- **Modes:** USB-powered desk MVP first; future mobile base with wheels, encoders, obstacle/cliff sensing and safety layer.
+- **Compute:** Waveshare ESP32-P4-NANO-WIFI6-DB Kit A with ESP32-C5 connectivity; the kit includes an OV5647 camera, cables and speaker, pending receipt inspection.
+- **Face:** Waveshare 2-inch IPS SPI LCD, OV5647 above the continuous dark face, and a concealed electrode for native P4 touch.
+- **Form:** warm-white rounded-square head; make a full-scale cardboard model around the 150 mm target before enclosure fabrication.
+- **Actuation:** pan/tilt neck with 2 × Feetech HD-1910-C001 TTL bus servos; brackets, cable travel and peak load still unverified.
+- **Modes:** desk/bench first. SmallRig 4331 USB-C rechargeable battery in the removable base only; charge with the robot off. Two-wheel mobile base is a separate concept with local safety.
 - **Local/offline:** expressions and appropriate lightweight AI perception when validated. **No realistic ChatGPT-level offline conversation on P4 alone.**
 
 ## Current build maturity
-Four previous PRs produced component selections and OpenSCAD **bounding-volume concepts**, not completed fabrication files. Vendor STEP/actual cable clearance, SPI pin allocation, proper power system, hardware tests and final mechanical structure are outstanding. Read [STATUS](docs/STATUS.md).
+Existing OpenSCAD revisions are **volume and appearance studies**, not fabrication files. Nano fit, cable clearance, pin allocation, protected power, hardware tests and final geometry are outstanding. Read [STATUS](docs/STATUS.md).
 
 ## Project diagrams
 [System architecture](docs/diagrams/system-architecture.svg) · [Mechanical envelope](docs/diagrams/mechanical-envelope.svg).

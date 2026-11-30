@@ -18,8 +18,8 @@
 - The current OpenSCAD files are **exploratory volume mockups**, not functional parts or print-ready manufacturing files.
 - Motherboard `95×70×18` mm, speaker and regulator envelopes are placeholders; don't carry them into purchasing or final manufacturing.
 - Camera 15-pin CSI FFC crossing a moving neck is a **critical unsolved risk**.
-- Treat LCD SPI GPIO proposals as provisional until cross-checked against the Waveshare schematic, C6/CSI and actual runtime.
-- Two MG90S servos are candidates, NOT confirmed torque-safe.
+- Treat LCD SPI GPIO proposals as provisional until cross-checked against the purchased Nano revision and its C5/CSI reservations, then tested.
+- Two Feetech HD-1910-C001 bus servos were purchased. The older MG90S PWM concept and its brackets are historical; no validated Feetech wiring, torque margin or fit.
 - No physical measurements, fit tests, firmware builds or electronics test logs are in the repo as of 2026-11-20.
 - Never invent prices, filenames, sources, compatible pinouts, successful tests, CAD drawings or specific child's biometrics.
 - No external LLM/network dependency for motor safety; enforce failsafe locally. Sensitive child-related camera data should be opt-in and stay local by default.
@@ -53,3 +53,6 @@ The user showed an AliExpress order awaiting delivery for **Waveshare ESP32-P4-N
 
 ## Product-owner visual direction — 2026-11-29
 Read [docs/design/INDUSTRIAL_DESIGN_V01.md](docs/design/INDUSTRIAL_DESIGN_V01.md). The 2026-11-29 uploaded source image is the **exact reference**, not a web search approximation: white/off-white softly-rounded giant cube head, recessed black screen, aqua eyes, centered camera over face, hidden mechanics and track-like base-side visual forms. Do not confuse track-style wheel shrouds with actual tracked propulsion; M01 is 2WD. Purchased Waveshare 2inch IPS module actual lit area **40.8×30.6 mm** and module **58×35 mm**: BLACK BEZEL CANNOT ENLARGE ACTIVE PIXELS. CAD V03 is visual only; real Nano board form factor/ports/mounts, electromechanical servos and FFC travel remain unvalidated. No proof image binary committed unless file exists in repo.
+
+## Prototype baseline | 2026-11-29
+Use the [final purchase baseline](bom/PROCUREMENT_2026-11-29.md) rather than draft shopping quantities. No main battery in the core; SmallRig 4331 charges via its own USB-C with the robot off. Native P4 capacitive touch only (no TTP modules); prototype form and access with cardboard before new enclosure CAD. See [ADR-002](docs/adr/ADR-002-prototype-power-and-native-touch.md) and [status](docs/STATUS.md).
