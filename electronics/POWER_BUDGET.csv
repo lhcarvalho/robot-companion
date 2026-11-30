@@ -1,8 +1,9 @@
 load,rail,typical_current_mA,peak_current_mA,source,status,notes
-P4+C6 development board,5V,UNKNOWN,UNKNOWN,https://docs.waveshare.com/ESP32-P4-Module-DEV-KIT,needs-measurement,Include Wi-Fi and video peak
-ILI9341 LCD module,3.3V,UNKNOWN,UNKNOWN,https://www.waveshare.com/2.4inch-lcd-module.htm,needs-datasheet,Verify backlight rail/current and source capacity
-OV5647 camera,board supplied CSI rail,UNKNOWN,UNKNOWN,https://www.waveshare.com/rpi-camera-b.htm,needs-measurement,Host regulator current budget
-MG90S pan,independent regulated 5V,UNKNOWN,UNKNOWN,https://towerpro.com.tw/product/mg90s-3/,needs-datasheet-and-measurement,Stall/start current must be measured
-MG90S tilt,independent regulated 5V,UNKNOWN,UNKNOWN,https://towerpro.com.tw/product/mg90s-3/,needs-datasheet-and-measurement,Stall/start current must be measured
-Speaker amplifier,board codec rail,UNKNOWN,UNKNOWN,https://docs.waveshare.com/ESP32-P4-Module-DEV-KIT,needs-measurement,8ohm 2W speaker target is audio power not DC current
-Regulator and protection losses,5V,UNKNOWN,UNKNOWN,,needs-design,Add startup margin and thermal dissipation
+Nano P4 + C5,5 V input candidate,UNKNOWN,UNKNOWN,https://docs.waveshare.com/ESP32-P4-NANO-WIFI6-DB,needs-measurement,Measure boot and video/Wi-Fi peaks
+Waveshare 2-inch IPS SPI LCD,TBD board and backlight rail,UNKNOWN,UNKNOWN,https://www.waveshare.com/2inch-lcd-module.htm,needs-measurement,Confirm revision and backlight current
+OV5647 camera,board supplied CSI rail,UNKNOWN,UNKNOWN,https://www.waveshare.com/rpi-camera-b.htm,needs-measurement,Validate camera and host regulator
+Feetech HD-1910-C001 pan,separate protected 6 V candidate,UNKNOWN,UNKNOWN,https://ftservo.github.io/ftservo-wiki/en/products/models/hd-1910-c001/main/,needs-measurement,Measure actual peak at test voltage; catalog stall current at 4.8 V is not a 6 V rating
+Feetech HD-1910-C001 tilt,separate protected 6 V candidate,UNKNOWN,UNKNOWN,https://ftservo.github.io/ftservo-wiki/en/products/models/hd-1910-c001/main/,needs-measurement,Measure simultaneous peaks after individual tests
+Speaker amplifier,board codec rail,UNKNOWN,UNKNOWN,https://docs.waveshare.com/ESP32-P4-NANO-WIFI6-DB,needs-measurement,Speaker output rating is not supply current
+Mobile motor pair,base-local rail TBD,UNKNOWN,UNKNOWN,,not-selected,Sizing and current measurement required before driver purchase
+SmallRig NP-F550 and protected distribution,pack contacts to protected regulators,UNKNOWN,UNKNOWN,https://www.smallrig.com/smallrig-NP-F550-USB-C-Rechargeable-Camera-Battery-4331.html,needs-design,Size holder and protection from simultaneous loads and test droop and heating; no charging in use

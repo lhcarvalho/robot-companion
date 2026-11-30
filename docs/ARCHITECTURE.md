@@ -1,9 +1,9 @@
 # System architecture — conceptual v1
 
 ## Logical domains
-1. **Hardware P4** (ESP-IDF): CSI camera, SPI ILI9341, audio I/O, microcontroller peripherals; protected servo actuation, local behavior/state and watchdogs.
-2. **Connectivity C6** (on Waveshare board): Wi-Fi 6/BLE communications to optional home backend. P4 remains locally functional in disconnected mode.
-3. **Reusable core**: P4 mounted fixed in the electronics torso (provisional), OV5647 and LCD in moving head, 2-axis servo candidate and speaker; **no main battery**. An interchangeable base provides regulated power (or external cable during prototyping). The head and electronics are shared; batteries and locomotion live in the bases.
+1. **Hardware P4** (ESP-IDF): CSI camera, 2-inch SPI IPS LCD (controller to verify), audio I/O, microcontroller peripherals; protected servo actuation, local behavior/state and watchdogs.
+2. **Connectivity C5** (on the purchased Waveshare Nano board): Wi-Fi 6/BLE communications to optional home backend. P4 remains locally functional in disconnected mode.
+3. **Reusable core**: P4 mounted fixed in the electronics torso (provisional), OV5647 and LCD in moving head, 2-axis Feetech HD-1910-C001 TTL bus servos and speaker; **no main battery**. An interchangeable base provides regulated power (or external cable during prototyping). The head and electronics are shared; batteries and locomotion live in the bases.
 4. **Optional home AI server**: Python gateway, PC RTX 3080 to handle richer ASR, LLM and vision; cloud API optional. Never on movement safety critical path.
 5. **Interchangeable bases**: bench stand with regulated supply; desktop power/battery base; future mobile base with battery, differential-drive motor driver, encoders, bumper, front ToF and cliff sensing. LiDAR/SLAM only later.
 
@@ -11,13 +11,14 @@
 ```mermaid
 flowchart TB
   Camera[OV5647 CSI camera] --> P4[ESP32-P4 / ESP-IDF]
-  LCD[ILI9341 SPI LCD] <-- P4
+  P4 --> LCD[2-inch SPI IPS LCD]
   Audio[Microphone and speaker] <--> P4
   Sensors[Safety sensors] --> Safety[Deterministic safety controller]
   Safety --> Motion[Servo / later wheel motor drivers]
   P4 --> Safety
-  P4 <--> C6[ESP32-C6 wireless link]
-  C6 <--> Server[Optional local RTX 3080 / remote AI]
+  Touch[Native P4 capacitive electrode] --> P4
+  P4 <--> C5[ESP32-C5 wireless link]
+  C5 <--> Server[Optional local RTX 3080 / remote AI]
 ```
 
 ## Decisions / constraints
@@ -30,7 +31,7 @@ flowchart TB
 ## Interface notes
 - P4 has CSI and SPI peripherals, but **full GPIO map has not been verified** against Waveshare board schematics. An earlier hypothetical pinmap was discussed; it is **not approved wiring**.
 - Camera cable through neck is an unsolved mechanical/electrical integration risk.
-- Servo regulated supply must be isolated from MCU 3.3V; specifics still open.
+- Servos use a separate protected supply, not the MCU 3.3 V rail. Reference grounds and serial-bus levels must be checked; see [ADR-002](adr/ADR-002-prototype-power-and-native-touch.md).
 - Internal placement: fixed P4 in torso, moving LCD/OV5647 in head is a preferred **candidate** that may change due to cable reliability.
 - No final API schema or message protocol established yet. A future issue must specify compatibility/versioning.
 
