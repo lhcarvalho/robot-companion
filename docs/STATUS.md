@@ -91,3 +91,7 @@ Owner provided an actual 1536×1536 visual reference (original source attachment
 ## 2026-12-05 — seleção da cabeça B / Pato
 
 A [V05](design/INDUSTRIAL_DESIGN_V03_PATO.md) incorpora o topo orgânico, as bochechas e o bico curto fixo selecionados pelo proprietário. A base de duas rodas segue removível. A geometria externa foi estudada; encaixes, Feetech reais e cabo CSI seguem pendentes de validação física.
+
+## 2026-12-05 — checkpoint de bancada da Nano
+
+[Sketches Arduino e evidências](../firmware/bench/pato-nano/README.md) atualmente versionados. A Nano e o LCD Waveshare 2″ SPI renderizaram os olhos em bancada, a piscada V3 foi aprovada e a câmera OV5647 capturou quadros em testes separados. As três zonas da carcaça continuam planejadas; uma zona GPIO2 detectou aproximação e carinho. A última versão gravada mediu 20 ms entre quadros ativos das olhadinhas; aprovação visual dessa versão e teste de câmera em luz natural ainda pendentes. A proposta de chicote com trava da tela não altera a montagem de bancada e não foi fabricada.

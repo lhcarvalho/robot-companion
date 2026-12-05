@@ -56,3 +56,6 @@ Read [docs/design/INDUSTRIAL_DESIGN_V01.md](docs/design/INDUSTRIAL_DESIGN_V01.md
 
 ## Prototype baseline | 2026-11-29
 Use the [final purchase baseline](bom/PROCUREMENT_2026-11-29.md) rather than draft shopping quantities. No main battery in the core; SmallRig 4331 charges via its own USB-C with the robot off. Native P4 capacitive touch only (no TTP modules); prototype form and access with cardboard before new enclosure CAD. See [ADR-002](docs/adr/ADR-002-prototype-power-and-native-touch.md) and [status](docs/STATUS.md).
+
+## Registro contínuo no Git (decisão de 2026-12-05)
+Versione no repositório cada avanço e decisão do projeto, inclusive o código da Nano gravado nos testes de bancada. Em cada mudança, registre o que foi gravado, o que foi só compilado ou medido, o que foi aprovado na bancada e o que continua em aberto. Preserve versões anteriores e use branch → PR → merge verificado. O repositório é a referência; não deixe evidências técnicas ou código de bancada apenas no chat ou em um computador. Não publique fotos privadas, credenciais ou dados pessoais. Veja o [checkpoint Arduino da Nano](firmware/bench/pato-nano/README.md).
