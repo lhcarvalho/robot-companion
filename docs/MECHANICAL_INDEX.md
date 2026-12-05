@@ -54,3 +54,7 @@ The exact Waveshare ESP32-P4-Module-DEV-KIT STEP was downloaded and parsed by Ca
 
 ## Industrial-reference V03 — 2026-11-29
 [Design industrial V01](design/INDUSTRIAL_DESIGN_V01.md) · [CAD source](../mechanics/cad/industrial_reference_core_mobile_v03.scad) · [PNG](../mechanics/exports/industrial_reference_core_mobile_v03.png) · [GLB](../mechanics/exports/industrial_reference_core_mobile_v03.glb) · [STL](../mechanics/exports/industrial_reference_core_mobile_v03.stl). Shared rounded-square head/core + cosmetic differential-wheel/track-like base prototype. **Only aesthetic proxy**; no tested motor/connector/frame or actual Nano board fit. True LCD active area **40.8 × 30.6 mm**, distinct from dark cosmetic face panel. Exports are required before merging.
+
+## Industrial-reference V04 — referência WonderDuck
+
+[Direção de design V02](design/INDUSTRIAL_DESIGN_V02_WONDERDUCK.md) · [SCAD](../mechanics/cad/industrial_reference_core_mobile_v04.scad) · [PNG](../mechanics/exports/industrial_reference_core_mobile_v04.png) · [GLB](../mechanics/exports/industrial_reference_core_mobile_v04.glb) · [STL](../mechanics/exports/industrial_reference_core_mobile_v04.stl). Cabeça modular mais arredondada, lente central alta e base 2WD com apoio passivo. Geometria conceitual original, não validada para montagem.
