@@ -23,5 +23,6 @@ Status meanings: **DECIDED** product/strategy choice; **CANDIDATE** provisional 
 | D-017 | DECIDED | Full-scale cardboard model first, around 150 mm overall; PCL only for optional small supports | Quick visual and access check without 3D printing | Validate proportions, display size and access before next CAD revision |
 | D-018 | DECIDED | No optical odometry in the first mobile base; wheel encoders remain the provisional odometry source | Keep differential-drive scope small | Revisit only if wheel encoder measurements show a need |
 | D-019 | DECIDED | Use WonderDuck as a visual reference for a rounded head, high central camera and fixed lower accent; retain detachable base and pan/tilt/2WD plan | Owner direction 2026-12-05 | [Visual V04](design/INDUSTRIAL_DESIGN_V02_WONDERDUCK.md); verify camera, screen and moving cable before fabrication |
+| D-020 | DECIDED | Cabeça B / Pato: silhueta orgânica, bochechas largas e bico fixo curto, sem novo atuador | Seleção do proprietário em 2026-12-05 | [CAD V05](design/INDUSTRIAL_DESIGN_V03_PATO.md); validar módulo óptico, servos e acoplamento antes da fabricação |
 
 **Change policy:** For a materially different product/architecture choice add a dated ADR in `docs/adr/`, update this register and cite evidence. Never silently change CAD parameters or claim a candidate is final.

@@ -87,3 +87,7 @@ Owner provided an actual 1536×1536 visual reference (original source attachment
 
 ## 2026-12-05 — WonderDuck visual reference
 [V04 visual packaging study](design/INDUSTRIAL_DESIGN_V02_WONDERDUCK.md): rounded head, central front camera, two-axis movement, and separate removable desk/mobile bases. The differential base remains two-wheel drive with passive support; physical bring-up remains bench-first. No change to purchased components, electronics, safety gates, or firmware. Validate camera/LCD packaging and moving cable on actual hardware before fabricating the head.
+
+## 2026-12-05 — seleção da cabeça B / Pato
+
+A [V05](design/INDUSTRIAL_DESIGN_V03_PATO.md) incorpora o topo orgânico, as bochechas e o bico curto fixo selecionados pelo proprietário. A base de duas rodas segue removível. A geometria externa foi estudada; encaixes, Feetech reais e cabo CSI seguem pendentes de validação física.

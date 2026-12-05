@@ -58,3 +58,7 @@ The exact Waveshare ESP32-P4-Module-DEV-KIT STEP was downloaded and parsed by Ca
 ## Industrial-reference V04 — referência WonderDuck
 
 [Direção de design V02](design/INDUSTRIAL_DESIGN_V02_WONDERDUCK.md) · [SCAD](../mechanics/cad/industrial_reference_core_mobile_v04.scad) · [PNG](../mechanics/exports/industrial_reference_core_mobile_v04.png) · [GLB](../mechanics/exports/industrial_reference_core_mobile_v04.glb) · [STL](../mechanics/exports/industrial_reference_core_mobile_v04.stl). Cabeça modular mais arredondada, lente central alta e base 2WD com apoio passivo. Geometria conceitual original, não validada para montagem.
+
+## Industrial-reference V05 — B / Pato
+
+[Dimensões e validações pendentes](design/INDUSTRIAL_DESIGN_V03_PATO.md) · [SCAD](../mechanics/cad/industrial_reference_core_mobile_v05.scad) · [PNG](../mechanics/exports/industrial_reference_core_mobile_v05.png) · [STL](../mechanics/exports/industrial_reference_core_mobile_v05.stl) · [GLB](../mechanics/exports/industrial_reference_core_mobile_v05.glb). Revisão visual selecionada pelo proprietário. A V04 permanece como referência histórica.
