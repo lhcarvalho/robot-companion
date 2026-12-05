@@ -1,8 +1,8 @@
-# Project status | 2026-11-29
+# Project status | 2026-12-05
 
 **Phase:** concept engineering / packaging feasibility, **NOT** assembly-ready.
 **Last merged technical milestones:** official Waveshare STEP retrieved and measured (PRs #19/#22), preliminary P6 pin map (#21), SPI ILI9341 driver compiles (#20), Waveshare kit BOM/first power checklist (#23). CAD desk V02 (#24) merged with matching PNG/STL/GLB generated and verified.
-**No physical component installation, electrical bench test, validated complete CAD assembly, motor calibration, or printed enclosure is recorded in this repository. The baseline firmware DOES compile in GitHub Actions for ESP32-P4; physical bring-up is still untested.** If any happened elsewhere, require evidence before updating status.
+**Bench checkpoint:** one native touch electrode on GPIO2 passed a three-touch test through sample plastic with the SPI LCD active. Three zones are planned for the Pato enclosure; enclosure, motors and complete system remain unvalidated. See the [touch bench record](hardware/pato-native-touch-bench.md). Earlier entries below are historical.
 
 ## Current baseline
 - See the [final purchase baseline](../bom/PROCUREMENT_2026-11-29.md). The domestic orders are paid per owner, with delivery and inspection not verified. The Nano Kit A and 2-inch LCD were already ordered; the two Feetech servos and MPU6050 / I²C multiplexer were already purchased.
@@ -23,9 +23,9 @@
 - Head/torso CAD uses provisional dimensions and overlapping proxies; no printable mounting brackets yet.
 - **P4 STEP whole-assembly bounds** measured: 88.359 × 57.091 × 20.100 mm. Actual mounting hole coordinates, connector clearance/orientation and physical revision remain unverified. Old 95×70×18 mm V01 proxy is superseded for board volume planning.
 - **Camera moving FFC cable through pan/tilt neck** is the top mechanical risk.
-- Screen's SPI GPIO mapping, power/backlight and simultaneous camera + screen + audio operation are not bench-tested.
+- The SPI LCD was active in the single-zone touch bench test. Simultaneous camera + screen + audio and the final display wiring remain unvalidated.
 - Servo safe operating torque, head mass and power budget are unknown.
-- Procurement and engineering validation are tracked separately. No physical fit or hardware test evidence is recorded for the purchased parts.
+- Procurement and engineering validation are tracked separately. No complete assembly fit or system-level electrical test has been validated.
 
 ## Parallel tasks opened
 - [#5 — Mechanical STEP + moving-neck fit](https://github.com/lhcarvalho/robot-companion/issues/5)

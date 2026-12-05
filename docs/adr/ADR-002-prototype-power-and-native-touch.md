@@ -12,3 +12,6 @@ For design sizing, 5 V logic and a separate regulated 6 V servo rail are **targe
 ## Touch
 
 Use ESP32-P4 native capacitive touch for the head with a concealed copper electrode. No TTP223B or TTP224, including as a spare. Test a removable 12–15 mm copper pad behind a sample of the intended plastic shell, with a short lead, no air gap and a near-pin series resistor per [Espressif hardware guidance](https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32p4/schematic-checklist-esp32p4.html#touch-sensor). Pad size, shell thickness and GPIO are test candidates. Verify the exact PCB revision/exported GPIO and the mapping in the pinned ESP-IDF before wiring; calibrate and check false triggers with Wi-Fi, display and servos active. Cardboard is for shape and access, not proof of capacitive performance.
+
+### 2026-12-05: Pato V05 update
+One concealed copper electrode only for the current bench rig (GPIO2, 1 kΩ series), physically verified through sample plastic. Adopt three distinct electrodes in the Pato enclosure: top, left cheek and right cheek. GPIO3 and GPIO5 are candidates for the cheeks. Production-like material and multi-zone behavior remain untested. See the [bench record](../hardware/pato-native-touch-bench.md).
