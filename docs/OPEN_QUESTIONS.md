@@ -19,7 +19,7 @@ Every item should be resolved with **evidence**, an issue/PR link and an updated
 | Q-013 | MED | What exact materials/print tolerances, screws/inserts, printer/outsourced manufacturing constraints? | Printable production |
 | Q-014 | MED | How to route microphone port and accessible mute switch/button? | Audio/privacy |
 | Q-015 | HIGH | Can a locking NP-F holder fit SmallRig 4331, clear USB-C and latch access, and carry the required current? | Battery integration |
-| Q-016 | MED | What electrode and shell stack reliably detects touch while Wi-Fi, LCD and servos are active? | Native touch acceptance |
+| Q-016 | MED | One GPIO2 electrode passed through sample plastic. What shell stack, electrode spacing and routing support all three zones without crosstalk while Wi-Fi, LCD and servos are active? [Bench record](hardware/pato-native-touch-bench.md) | Native touch acceptance |
 | Q-017 | HIGH | Can the ToF window preserve valid range and the installed cliff sensors distinguish representative floor surfaces from an edge? | Mobile safety |
 
 ## Known engineering hazards
