@@ -10,6 +10,6 @@ Esta imagem de teste é separada dos programas de olhos e voz. Ela compara uma v
 - Reteste: compilar com ESP-IDF 5.5.5 para aproximar a base do SDK Arduino instalado. Conservar o ELF do teste para permitir decodificar um eventual erro de inicialização.
 
 - O primeiro teste 5.5.5 (`0307a5b`) também falhou ao iniciar. O ajuste para cache L2 256 KB/linhas de 128 B, PSRAM 200 MHz e revisão mínima v3.1 (`5f3228f`) permitiu iniciar a aplicação, acessar o C5 por SDIO e completar uma varredura passiva, que retornou zero redes. Nesse mesmo boot o driver não conseguiu consultar o MAC do rádio. A segunda e terceira varreduras não produziram resultado dentro da janela observada. O programa anterior de voz foi restaurado e a gravação verificada.
-- Próxima validação: ponto de acesso 2,4 GHz próximo, com varreduras passiva e ativa e tempos explícitos. Sem associar, sem dados privados e sem trocar o firmware do C5.
+- Novo teste (`0735869`), nas condições normais do Wi-Fi doméstico, sem depender de um hotspot: rádio retornou `ESP_OK`, varredura passiva detectou 62 registros de pontos de acesso e ativa detectou 58. Ambas terminaram. Sem associação, identificação de rede, credenciais ou troca do firmware do C5. A identificação e conexão com uma rede específica ficam para a próxima etapa.
 
 A sequência de aceitação é: detectar redes, conexão com IP, HTTPS e então uma chamada de texto pelo OpenRouter. Nenhuma credencial deve entrar no código, nos logs ou no repositório.
