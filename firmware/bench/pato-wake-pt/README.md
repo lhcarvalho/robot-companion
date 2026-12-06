@@ -62,3 +62,7 @@ Após nova falha presencial, um teste de API com fala inteiramente sintética re
 A versão com a rota Whisper foi compilada, gravada apenas na partição do aplicativo e verificada. Na Nano houve inicialização de «Olá, ESP», olhos e toque, seguida de conexão ao Wi-Fi. O reconhecimento real na tela, incluindo a correção do espelhamento, está pendente de novo teste presencial.
 
 Luiz confirmou no teste presencial com a nova rota que o texto ficou certo na tela. Caso curto aprovado de ponta a ponta: ativação, envio pela Nano e exibição legível. Fala contínua sem esperar o indicativo verde, turno sem fala e paginação longa são casos separados ainda não verificados na placa.
+
+## Conversa: Whisper → DeepSeek → tela
+
+O teste mantém «Olá, ESP», o toque de carinho, os olhos e o narizinho de escuta. Whisper continua transcrevendo no OpenRouter. O texto não vazio segue em uma nova chamada, sem áudio, com o alias `~deepseek/deepseek-flash-latest`. Não há histórico, ferramentas ou fala sintetizada. A tela mantém «Ouvi» para conferência e acrescenta «Pato»; em falha do segundo serviço, a transcrição continua visível. As duas rotas exigem retenção zero e não há fallback que relaxe essa condição. A fala só sai da Nano quando há um turno de voz detectado. Não registrar áudio, segredos nem conteúdo de conversa no Git ou na serial.

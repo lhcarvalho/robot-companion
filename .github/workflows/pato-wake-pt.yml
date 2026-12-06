@@ -1,7 +1,7 @@
 name: Pato offline Portuguese wake bench
 on:
   push:
-    branches: [bench/pato-wake-pt, bench/pato-transcricao]
+    branches: [bench/pato-wake-pt, bench/pato-transcricao, bench/pato-conversa]
 permissions:
   contents: read
 jobs:

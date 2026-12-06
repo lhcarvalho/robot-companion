@@ -30,6 +30,7 @@
 
 bool pato_stt_connect(void);
 int pato_stt_transcribe(const int16_t *,size_t,char *,size_t);
+int pato_chat_reply(const char *,char *,size_t);
 static QueueHandle_t text_queue;
 static TaskHandle_t stt_task_handle;
 static atomic_bool stt_busy,stt_connected;
@@ -310,15 +311,16 @@ static void eyes_task(void *unused) {
         bool redraw=false;
         if(xQueueReceive(text_queue,screen_text,0)==pdTRUE){
             screen_page=pato_text_page(screen_text,0);
-            text_until=now+30000;next_page=now+5200;redraw=true;
+            text_until=screen_page.next?0:now+18000;next_page=now+5200;redraw=true;
         }
         if((active&&!last_mode) || (text_until && now>=text_until)){
-            if(text_until){memset(screen_text,0,sizeof screen_text);screen_page=(pato_text_page_t){0};redraw=true;}
+            if(screen_text[0]){memset(screen_text,0,sizeof screen_text);screen_page=(pato_text_page_t){0};redraw=true;}
             text_until=0;
-        }else if(text_until && screen_page.next && now>=next_page){
+        }else if(screen_page.next && now>=next_page){
             screen_page=pato_text_page(screen_text,screen_page.next);
             next_page=now+5200;redraw=true;
         }
+        if(redraw && screen_text[0] && !screen_page.next && !text_until)text_until=now+18000;
         if(redraw&&text_draw(&screen_page)!=ESP_OK)puts("PATO STT DISPLAY ERROR");
         if(active!=last_mode){
             if(eyes_status(active)!=ESP_OK){puts("PATO EYES ERROR INDICATOR");vTaskDelete(NULL);return;}
@@ -394,7 +396,18 @@ static void stt_worker(void *arg) {
         char result[PATO_TEXT_CAP]={0};
         const int status=pato_stt_transcribe(rec->pcm,rec->count,result,sizeof result);
         pato_record_wipe(rec);
-        if(status==200)text_publish(result);
+        if(status==200){
+            char card[PATO_TEXT_CAP]={0},answer[384]={0};
+            snprintf(card,sizeof card,"Ouvi:\n%.*s\n\nPensando...",350,result);
+            text_publish(card);
+            const int chat_status=pato_chat_reply(result,answer,sizeof answer);
+            if(chat_status==200)snprintf(card,sizeof card,"Ouvi:\n%.*s\n\nPato:\n%s",350,result,answer);
+            else snprintf(card,sizeof card,"Ouvi:\n%.*s\n\nPato: sem resposta.",350,result);
+            text_publish(card);
+            volatile char *a=answer,*c=card;
+            for(size_t i=0;i<sizeof answer;i++)a[i]=0;
+            for(size_t i=0;i<sizeof card;i++)c[i]=0;
+        }
         else if(status==-3)text_publish("Wi-Fi indisponível.");
         else if(status==401||status==403)text_publish("Confira a chave da API.");
         else if(status==429)text_publish("Limite da API.");
