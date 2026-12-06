@@ -25,4 +25,4 @@ O build `70e61f8` passou nos testes automatizados de pausa, retomada, entrada se
 
 Referência visual aprovada: mesmos olhos ciano; no repouso, pálpebras discretamente mais baixas e pupilas ligeiramente para baixo; ao ouvir, pálpebras abrem de forma gradual e as pupilas sobem para a frente. Ambos os estados mantêm micro-olhadas e piscadas, com menos deslocamento na escuta. A pequena barra azul/verde conserva a checagem visual sem pintar a tela inteira. A tarefa de desenho não altera o fluxo de voz nem os tempos de pausa.
 
-A versão `3d55b1f` passou na compilação do ESP32-P4 e nos testes automatizados de geometria dos olhos e estados de escuta. O notebook ficou offline antes da gravação; animação na placa ainda não verificada.
+A versão `3d55b1f` passou na compilação do ESP32-P4 e nos testes automatizados de geometria dos olhos e estados de escuta. A mesma imagem foi gravada apenas na partição do aplicativo da Nano, com backup da versão anterior. A serial confirmou o início da animação (`PATO EYES ANIMATION STARTED`), o modelo de voz pronto e amostras do microfone. A transição visual e a naturalidade dos movimentos ainda aguardam teste presencial.
