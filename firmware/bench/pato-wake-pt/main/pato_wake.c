@@ -22,6 +22,9 @@
 #include "model_path.h"
 #include "listen_logic.h"
 #include "pato_eyes.h"
+#include "pato_touch.h"
+#include "driver/touch_sens.h"
+#include "soc/touch_sensor_channel.h"
 
 #define AMP_GPIO GPIO_NUM_53
 #define PCM_RATE 48000
@@ -203,17 +206,69 @@ static uint32_t eyes_rng(uint32_t *state) {
     *state=*state*1664525u+1013904223u;
     return *state;
 }
+
+static atomic_uint touch_state;
+enum { TOUCH_NEAR=1, TOUCH_PRESSED=2 };
+static void touch_task(void *unused) {
+    static touch_sensor_sample_config_t sample[]={TOUCH_SENSOR_V3_DEFAULT_SAMPLE_CONFIG(1,1,1)};
+    const touch_sensor_config_t config=TOUCH_SENSOR_DEFAULT_BASIC_CONFIG(1,sample);
+    const touch_channel_config_t chan={.active_thresh={1000}};
+    touch_sensor_handle_t sensor;
+    touch_channel_handle_t channel;
+    esp_err_t err=touch_sensor_new_controller(&config,&sensor);
+    if (err==ESP_OK) err=touch_sensor_new_channel(sensor,TOUCH_PAD_GPIO2_CHANNEL,&chan,&channel);
+    if (err==ESP_OK) err=touch_sensor_enable(sensor);
+    if (err==ESP_OK) err=touch_sensor_start_continuous_scanning(sensor);
+    if (err!=ESP_OK) {
+        printf("PATO TOUCH ERROR %s\n",esp_err_to_name(err));
+        vTaskDelete(NULL);
+        return;
+    }
+    puts("PATO TOUCH READY GPIO2");
+    pato_touch_t s={.base_q8=2300*256};
+    const int64_t boot=esp_timer_get_time();
+    TickType_t tick=xTaskGetTickCount();
+    unsigned previous=0;
+    for(;;) {
+        uint32_t value=0;
+        if (touch_channel_read_data(channel,TOUCH_CHAN_DATA_TYPE_SMOOTH,&value)!=ESP_OK) value=0;
+        pato_touch_sample(&s,value,esp_timer_get_time()-boot<650000);
+        const unsigned flags=(s.near?TOUCH_NEAR:0)|(s.pressed?TOUCH_PRESSED:0);
+        if (flags!=previous) {
+            atomic_store(&touch_state,flags);
+            if ((flags^previous)&TOUCH_NEAR) puts(s.near?"PATO TOUCH NEAR":"PATO TOUCH FAR");
+            if ((flags^previous)&TOUCH_PRESSED) puts(s.pressed?"PATO TOUCH PRESS":"PATO TOUCH RELEASE");
+            previous=flags;
+        }
+        vTaskDelayUntil(&tick,pdMS_TO_TICKS(20));
+    }
+}
+
 static void eyes_task(void *unused) {
     TickType_t tick=xTaskGetTickCount();
     int64_t now=esp_timer_get_time()/1000;
     int64_t move_at=now+800, blink_at=now+2400;
     int gx=0,gy=0,target_x=0,target_y=0, attentive=0;
-    bool last_mode=false;
+    bool last_mode=false,was_pressed=false;
+    int touch_open=256,touch_from=256;
+    int64_t touch_at=now;
     uint32_t seed=0x0b1a3d11u;
     if(eyes_status(false)!=ESP_OK){puts("PATO EYES ERROR INDICATOR");vTaskDelete(NULL);return;}
     for(;;){
         now=esp_timer_get_time()/1000;
         const bool active=atomic_load(&eyes_listening);
+        const unsigned touch=atomic_load(&touch_state);
+        const bool pressed=(touch&TOUCH_PRESSED)!=0;
+        if(pressed!=was_pressed) {
+            was_pressed=pressed;
+            touch_at=now;
+            touch_from=touch_open;
+            blink_at=now+2400;
+        }
+        const int touch_target=pressed?0:256;
+        const int touch_ms=pressed?180:330;
+        touch_open=now-touch_at>=touch_ms?touch_target:
+            touch_from+(touch_target-touch_from)*smoothstep((int)(now-touch_at),touch_ms)/256;
         if(active!=last_mode){
             if(eyes_status(active)!=ESP_OK){puts("PATO EYES ERROR INDICATOR");vTaskDelete(NULL);return;}
             last_mode=active;
@@ -240,7 +295,9 @@ static void eyes_task(void *unused) {
             else if(dt<185)open=smoothstep(dt-95,90);
             else blink_at=now+(active?3200:2500)+eyes_rng(&seed)%2400;
         }
-        if(eyes_draw(attentive,open,gx/256,gy/256)!=ESP_OK){
+        if(pressed) blink_at=now+2400;
+        const int look_y=gy/256+((touch&TOUCH_NEAR) && !active && !pressed?-4:0);
+        if(eyes_draw(attentive,pato_compose_lids(open,touch_open),gx/256,look_y)!=ESP_OK){
             puts("PATO EYES ERROR RENDER");vTaskDelete(NULL);return;
         }
         vTaskDelayUntil(&tick,pdMS_TO_TICKS(32));
@@ -311,6 +368,8 @@ void app_main(void) {
     if(lcd_start()!=ESP_OK || lcd_color(0x0000)!=ESP_OK){
         puts("PATO WAKE ERROR LCD");return;
     }
+    if(xTaskCreatePinnedToCore(touch_task,"pato_touch",3072,NULL,2,NULL,1)!=pdPASS)
+        puts("PATO TOUCH ERROR TASK");
     if(xTaskCreatePinnedToCore(eyes_task,"pato_eyes",6144,NULL,3,NULL,1)!=pdPASS){
         puts("PATO WAKE ERROR EYES_TASK");return;
     }

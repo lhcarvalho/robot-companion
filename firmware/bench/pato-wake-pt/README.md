@@ -26,3 +26,9 @@ O build `70e61f8` passou nos testes automatizados de pausa, retomada, entrada se
 Referência visual aprovada: mesmos olhos ciano; no repouso, pálpebras discretamente mais baixas e pupilas ligeiramente para baixo; ao ouvir, pálpebras abrem de forma gradual e as pupilas sobem para a frente. Ambos os estados mantêm micro-olhadas e piscadas, com menos deslocamento na escuta. A pequena barra azul/verde conserva a checagem visual sem pintar a tela inteira. A tarefa de desenho não altera o fluxo de voz nem os tempos de pausa.
 
 A versão `3d55b1f` passou na compilação do ESP32-P4 e nos testes automatizados de geometria dos olhos e estados de escuta. A mesma imagem foi gravada apenas na partição do aplicativo da Nano, com backup da versão anterior. A serial confirmou o início da animação (`PATO EYES ANIMATION STARTED`), o modelo de voz pronto e amostras do microfone. A transição visual e a naturalidade dos movimentos ainda aguardam teste presencial.
+
+## Orientação e integração do carinho
+
+O teste presencial anterior mostrou os olhos de lado. A correção usa o mesmo mapeamento paisagem do sketch de bancada aprovado, inclusive para a barra azul/verde. A entrada GPIO2 volta a distinguir aproximação de toque com os mesmos limiares da bancada. O toque mantém os olhos fechados com as pálpebras visíveis; ao soltar, abrem gradualmente. O carinho tem prioridade visual, sem desligar a escuta nem mudar o indicador. Wi-Fi, chamada ao LLM e reprodução de fala continuam evidências de testes separados, ainda não integrados neste aplicativo.
+
+**Regra de evolução:** novas funções somam às já aprovadas. Antes de considerar uma revisão pronta, repetir na Nano o teste de proximidade, toque sustentado e soltura, piscadas e micro-olhadas nos dois estados, ativação por «Olá, ESP», barra verde durante a fala e retorno ao azul na pausa. Distinguir protótipos isolados de uma versão integrada. Não marcar como validado no hardware até testar.
