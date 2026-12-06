@@ -15,6 +15,7 @@
 #include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
+#include "freertos/task.h"
 #include "nvs_flash.h"
 #include "cJSON.h"
 #include "mbedtls/base64.h"
@@ -331,15 +332,21 @@ static int llm_attempt(const char *question,pato_llm_stream *s,bool reasoning,bo
     while(!esp_http_client_is_complete_data_received(llm_conn)){
         char chunk[512];
         int64_t remaining=5000-(esp_timer_get_time()-attempt)/1000;
-        if(!s->first&&remaining<=0){http=-6;goto done;}
+        if((!s->first&&remaining<=0)||esp_timer_get_time()-attempt>12000000){http=-6;goto done;}
         if(!s->first)esp_http_client_set_timeout_ms(llm_conn,(int)remaining);
         else esp_http_client_set_timeout_ms(llm_conn,5000);
         int n=esp_http_client_read(llm_conn,chunk,sizeof chunk);
         if(n<=0){
-            if(!esp_http_client_is_complete_data_received(llm_conn))http=-6;
-            break;
+            if(esp_http_client_is_complete_data_received(llm_conn))break;
+            if(s->done||s->have_finish){http=s->n?200:-5;break;}
+            if(n==0||n==-ESP_ERR_HTTP_EAGAIN){vTaskDelay(pdMS_TO_TICKS(10));continue;}
+            printf("PATO LLM TRANSPORT read=%d finish=%d\n",n,s->have_finish);
+            http=-6;break;
         }
-        if(!pato_sse_feed(&s->framing,chunk,(size_t)n,llm_event,s)){http=-6;goto done;}
+        if(!pato_sse_feed(&s->framing,chunk,(size_t)n,llm_event,s)){
+            printf("PATO LLM FRAMING bytes=%u upstream=%d\n",(unsigned)s->framing.used,s->upstream_error);
+            http=-6;goto done;
+        }
     }
     drained=esp_http_client_is_complete_data_received(llm_conn);
     if(http==200&&(!s->done&&!s->have_finish))http=-6;
@@ -386,4 +393,8 @@ int pato_chat_stream(const char *question,char *out,size_t cap,pato_sentence_fn 
         (long long)(s->first?(s->first-start)/1000:-1),s->cost,s->have_cost);
     scrub(s,sizeof *s);free(s);
     return http;
+}
+
+void pato_llm_release_idle(void) {
+    if(llm_conn){esp_http_client_cleanup(llm_conn);llm_conn=NULL;}
 }
