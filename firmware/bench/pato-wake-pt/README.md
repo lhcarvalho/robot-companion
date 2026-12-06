@@ -56,3 +56,5 @@ O build `42cb535` passou nos testes de escuta, toque, WAV e paginação. Foi gra
 O primeiro teste presencial exibiu a transcrição, mas o usuário viu o texto espelhado. A correção inverte a ordem de transmissão de cada linha de texto, sem alterar a orientação dos olhos, do toque ou do indicador. A legibilidade precisa ser conferida de novo na tela física.
 
 A imagem da correção passou nos testes automatizados, foi gravada na Nano e inicializou olhos, toque e «Olá, ESP». O Wi-Fi reconectou. A leitura da frase corrigida e a correspondência com o que foi falado aguardam confirmação presencial.
+
+Após nova falha presencial, um teste de API com fala inteiramente sintética reproduziu HTTP 404 no modelo anterior: não havia rota compatível com retenção zero. O mesmo teste com `openai/whisper-large-v3-turbo` retornou HTTP 200 com transcrição não vazia. A troca de modelo mantém `zdr` e `data_collection: deny`, sem alteração na configuração de privacidade da conta. O resultado da troca na Nano ainda precisa de novo teste presencial.

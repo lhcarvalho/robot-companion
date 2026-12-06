@@ -398,6 +398,7 @@ static void stt_worker(void *arg) {
         else if(status==-3)text_publish("Wi-Fi indisponível.");
         else if(status==401||status==403)text_publish("Confira a chave da API.");
         else if(status==429)text_publish("Limite da API.");
+        else if(status==404)text_publish("Sem rota de transcrição.");
         else text_publish("Não consegui transcrever.");
         volatile char *p=result;
         for(size_t i=0;i<sizeof result;i++)p[i]=0;

@@ -103,7 +103,7 @@ int pato_stt_transcribe(const int16_t *pcm,size_t samples,char *out,size_t cap) 
     out[0]=0;
     if(!events||!(xEventGroupGetBits(events)&GOT_IP))return -3;
     if(!samples||samples>PATO_STT_MAX)return -4;
-    static const char pre[]="{\"model\":\"openai/gpt-4o-mini-transcribe\",\"language\":\"pt\",\"provider\":{\"data_collection\":\"deny\",\"zdr\":true},\"input_audio\":{\"format\":\"wav\",\"data\":\"";
+    static const char pre[]="{\"model\":\"openai/whisper-large-v3-turbo\",\"language\":\"pt\",\"provider\":{\"data_collection\":\"deny\",\"zdr\":true},\"input_audio\":{\"format\":\"wav\",\"data\":\"";
     static const char post[]="\"}}";
     const size_t wav_n=PATO_WAV_HEADER+sizeof(*pcm)*samples;
     const size_t body_cap=sizeof pre-1+4*((wav_n+2)/3)+sizeof post;
