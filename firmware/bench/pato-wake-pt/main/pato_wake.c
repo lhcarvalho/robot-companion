@@ -142,19 +142,26 @@ static esp_err_t lcd_window(int x0,int y0,int x1,int y1) {
     TRY(lcd_cmd(0x2b,y,sizeof y));
     return lcd_cmd(0x2c,NULL,0);
 }
+/* Use the same landscape mapping as the verified Arduino eye sketch.
+ * In native MADCTL=0, a logical horizontal span runs down a RAM column. */
+static esp_err_t face_span(int x0,int x1,int y) {
+    return lcd_window(y,x0,y,x1);
+}
 static esp_err_t eyes_status(bool listening) {
     const uint16_t ink=listening?eye_rgb(66,219,142):eye_rgb(52,104,165);
     // A short colored dash stays visible without changing the character's eye color.
-    TRY(lcd_window(109,193,130,197));
     for(int x=0;x<22;x++){
         eye_tx[2*x]=(uint8_t)(ink>>8);
         eye_tx[2*x+1]=(uint8_t)ink;
     }
-    for(int y=0;y<5;y++) TRY(lcd_bytes(true,eye_tx,44));
+    for(int y=193;y<=197;y++) {
+        TRY(face_span(149,170,y));
+        TRY(lcd_bytes(true,eye_tx,44));
+    }
     return ESP_OK;
 }
 static esp_err_t eyes_draw(int attentive,int open,int gx,int gy) {
-    const int x0[2]={22,146}, y0=72;
+    const int x0[2]={57,191}, y0=66;
     for(int e=0;e<2;e++){
         for(int y=0;y<PATO_EYE_H;y++){
             uint16_t *previous=last_eye[e][y];
@@ -174,7 +181,7 @@ static esp_err_t eyes_draw(int attentive,int open,int gx,int gy) {
                 eye_tx[n++]=(uint8_t)(color>>8);
                 eye_tx[n++]=(uint8_t)color;
             }
-            TRY(lcd_window(x0[e]+first,y0+y,x0[e]+last,y0+y));
+            TRY(face_span(x0[e]+first,x0[e]+last,y0+y));
             TRY(lcd_bytes(true,eye_tx,n));
             for(int x=first;x<=last;x++) previous[x]=composed_eye[x];
         }
