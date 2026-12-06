@@ -84,7 +84,8 @@ static bool set_local_voice(bool enabled)
 
 extern int pato_chat_reply(const char *text, char *reply, size_t cap);
 extern int pato_chat_stream(const char *,char *,size_t,bool (*)(void *,const char *,size_t),void *);
-static bool speak_piece(const char *text,unsigned ab);
+static bool speak_piece(const char *text,unsigned ab,bool pipeline);
+extern void pato_audio_wait(void);
 typedef struct { char text[384]; bool end,local; } sentence_job;
 static QueueHandle_t voice_jobs;
 static SemaphoreHandle_t voice_done;
@@ -95,9 +96,9 @@ static void voice_worker(void *unused) {
     for(;;){
         sentence_job job;
         if(xQueueReceive(voice_jobs,&job,portMAX_DELAY)!=pdTRUE)continue;
-        if(job.end){xSemaphoreGive(voice_done);continue;}
+        if(job.end){pato_audio_wait();xSemaphoreGive(voice_done);continue;}
         output_started=true;
-        (void)speak_piece(job.text,job.local?3:0);
+        (void)speak_piece(job.text,job.local?3:0,true);
         volatile char *p=job.text;
         for(size_t i=0;i<sizeof job.text;i++)p[i]=0;
     }
@@ -151,7 +152,7 @@ int pato_diag_chat_reply(const char *text, char *reply, size_t cap)
         xSemaphoreTake(voice_done,portMAX_DELAY);
         skip_whole_reply=status==200&&output_started;
         if(status!=200&&!output_started)
-            (void)speak_piece("Desculpa, pode repetir?",3);
+            (void)speak_piece("Desculpa, pode repetir?",3,false);
         return status;
     }
     memcpy(reply,reference_phrase,sizeof reference_phrase);
@@ -225,17 +226,18 @@ bool pato_tts_speak(const char *text)
     if(skip_whole_reply){skip_whole_reply=false;return true;}
     const unsigned ab=run_ab;
     run_ab=false;
-    return speak_piece(text,ab);
+    return speak_piece(text,ab,false);
 }
-static bool speak_piece(const char *text,unsigned ab)
+static bool speak_piece(const char *text,unsigned ab,bool pipeline)
 {
     if (!text || !*text || pcm) return false;
     const int64_t started = esp_timer_get_time();
     if((ab==0 && !local_voice_selected()) || ab==4 || ab==5 || ab==6 || ab==7) {
-        const int cloud=!ab?pato_cloud_speak(text,started,PATO_VOICE_KOKORO|PATO_VOICE_LIVE_FLAG):
+        const int cloud=!ab?pato_cloud_speak(text,started,PATO_VOICE_KOKORO|PATO_VOICE_LIVE_FLAG|(pipeline?PATO_VOICE_PIPE_FLAG:0)):
                              pato_cloud_speak(text,started,ab);
         if(cloud!=0) return cloud>0;
     }
+    pato_audio_wait();
     pcm = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!pcm) {
         puts("PATO LOCAL TTS BUFFER ALLOC ERROR");
