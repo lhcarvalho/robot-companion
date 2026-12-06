@@ -41,6 +41,7 @@ static bool read_line(char *out, size_t capacity, int64_t deadline) {
         if (uart_read_bytes(UART_NUM_0, &b, 1, pdMS_TO_TICKS(150)) != 1)
             continue;
         if (b == '\n') { out[n] = 0; return n != 0; }
+        if (b == '\r') continue;
         if (b < 32 || b == 127 || n + 1 >= capacity) return false;
         out[n++] = (char)b;
     }
@@ -73,13 +74,23 @@ void app_main(void) {
     wifi_started = true;
     CHECK(uart_driver_install(UART_NUM_0, 1024, 0, 0, NULL, 0));
     uart_started = true;
+    CHECK(uart_flush_input(UART_NUM_0));
     const int64_t deadline = esp_timer_get_time() + METADATA_TIMEOUT_S * 1000000LL;
     puts("PATO WIFI JOIN INPUT");
     fflush(stdout);
-    if (!read_line(magic, sizeof magic, deadline) || strcmp(magic, "PATO JOIN") ||
-        !read_line(ssid, sizeof ssid, deadline) || !read_line(pass, sizeof pass, deadline) ||
-        strlen(pass) < 8 || strlen(pass) > 63) {
-        puts("PATO WIFI ERROR INPUT"); goto done;
+    bool found = false;
+    while (esp_timer_get_time() < deadline) {
+        if (read_line(magic, sizeof magic, deadline) && strcmp(magic, "PATO JOIN") == 0) {
+            found = true; break;
+        }
+    }
+    if (!found) { puts("PATO WIFI ERROR SERIAL_HANDSHAKE"); goto done; }
+    puts("PATO WIFI JOIN HANDSHAKE");
+    if (!read_line(ssid, sizeof ssid, deadline)) {
+        puts("PATO WIFI ERROR SERIAL_SSID"); goto done;
+    }
+    if (!read_line(pass, sizeof pass, deadline) || strlen(pass) < 8 || strlen(pass) > 63) {
+        puts("PATO WIFI ERROR SERIAL_PASSWORD"); goto done;
     }
     memcpy(target.sta.ssid, ssid, strlen(ssid));
     memcpy(target.sta.password, pass, strlen(pass));
