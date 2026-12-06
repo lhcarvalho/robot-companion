@@ -1,0 +1,26 @@
+name: Pato C5 Wi-Fi bench build
+on:
+  push:
+    branches: [bench/pato-c5-wifi]
+permissions:
+  contents: read
+jobs:
+  c5-wifi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container: espressif/idf:v6.0.2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile P4 Wi-Fi bench
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          cd firmware/bench/pato-c5-wifi
+          idf.py build
+          grep -q '^CONFIG_ESP_HOSTED_CP_TARGET_ESP32C5=y' sdkconfig
+          grep -q '^CONFIG_SLAVE_IDF_TARGET_ESP32C5=y' sdkconfig
+          sha256sum build/pato_c5_wifi_scan.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pato-c5-wifi-app
+          path: firmware/bench/pato-c5-wifi/build/pato_c5_wifi_scan.bin
