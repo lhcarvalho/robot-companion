@@ -72,6 +72,10 @@ static const char *audio_label;
 static int64_t audio_started;
 static atomic_bool audio_failed;
 static bool audio_first;
+static bool audio_in_flight; /* Only the producer task touches this flag. */
+void pato_audio_wait(void) {
+    if(audio_in_flight){xSemaphoreTake(audio_done,portMAX_DELAY);audio_in_flight=false;}
+}
 static void audio_writer(void *unused) {
     (void)unused;
     for(;;) {
@@ -157,7 +161,8 @@ static bool push_pcm(pm_state *s,const uint8_t *data,size_t n) {
 /* 1: success; 0: nothing played, safe to fall back; -1: interrupted after start. */
 int pato_cloud_speak(const char *text,int64_t started,unsigned mode) {
     const bool live=(mode&PATO_VOICE_LIVE_FLAG)!=0;
-    mode &= ~PATO_VOICE_LIVE_FLAG;
+    const bool pipeline=(mode&PATO_VOICE_PIPE_FLAG)!=0;
+    mode &= ~(PATO_VOICE_LIVE_FLAG|PATO_VOICE_PIPE_FLAG);
     const bool gemini=mode==PATO_VOICE_GEMINI, fish=mode==PATO_VOICE_FISH, heygen=mode==PATO_VOICE_HEYGEN;
     const bool free_demo=fish||heygen;
     const int64_t attempt_start=esp_timer_get_time();
@@ -227,10 +232,14 @@ int pato_cloud_speak(const char *text,int64_t started,unsigned mode) {
     esp_http_client_set_timeout_ms(client,5000);
     if(!total||(total<pre&&(!esp_http_client_is_complete_data_received(client)||total%2)))goto done;
     if(!audio_prepare())goto done;
+    // The second request can fill its first buffer while the first phrase
+    // drains. It cannot start a second writer or overtake the first phrase.
+    pato_audio_wait();
     audio_label=label;
     audio_started=started;
     atomic_store(&audio_failed,false);
     pending_audio=true;
+    audio_in_flight=true;
     xTaskNotifyGive(audio_task);
     for(size_t i=0;i<total;i+=BLOCK){
         size_t n=total-i;
@@ -248,9 +257,11 @@ done:
     if(pending_audio){
         const unsigned char end=0;
         xMessageBufferSend(audio_ring,&end,1,portMAX_DELAY);
-        xSemaphoreTake(audio_done,portMAX_DELAY);
-        if(atomic_load(&audio_failed)||result!=1)result=audio_first?-1:0;
-        else if(!audio_first)result=0;
+        if(!pipeline||result!=1) {
+            pato_audio_wait();
+            if(atomic_load(&audio_failed)||result!=1)result=audio_first?-1:0;
+            else if(!audio_first)result=0;
+        }
     }
     printf("PATO VOICE CLOUD END %s http=%d bytes=%u result=%d elapsed_ms=%lld\n",label,http,(unsigned)total,result,
            (long long)((esp_timer_get_time()-attempt_start)/1000));
