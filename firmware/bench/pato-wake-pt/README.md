@@ -42,3 +42,5 @@ O teste mantém o visual em paisagem, a aproximação e o carinho, o indicador e
 Luiz aprovou na bancada a integração dos olhos em paisagem e do carinho, e pediu para preservar o narizinho discreto sob os olhos (azul em repouso, verde na escuta). O piloto `fa4e4dd` compilou e foi gravado na Nano, com cópia anterior preservada. A serial confirmou a inicialização do MultiNet7 configurado para «Olá, Pato», olhos, GPIO2 e entrada de microfone. A taxa de reconhecimento da frase na bancada ainda não foi validada.
 
 Luiz testou «Olá, Pato» e não obteve reconhecimento. Não houve disparo na janela serial observada; o microfone entregava amostras e o modelo iniciou. A tentativa com fonemas aproximados ficou preservada nos commits `573d153` e `fa4e4dd`. A Nano voltou à imagem aprovada `329c6d3` com «Olá, ESP»; a serial confirmou inicialização do WakeNet, da animação e do GPIO2. Para retomar «Olá, Pato», priorizar um modelo dedicado em português e verificar acertos e falsos disparos sem remover os comportamentos aprovados.
+
+Luiz confirmou na bancada que «Olá, ESP» voltou a funcionar após a restauração. Esta é a ativação estável até um novo teste dedicado de «Olá, Pato».
