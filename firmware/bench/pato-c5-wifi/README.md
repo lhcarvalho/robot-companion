@@ -25,3 +25,10 @@ Para aprovar o comportamento de voz, o notebook não fará parte do caminho: gra
 O reteste `5b6a834` passou: a Nano associou à rede autorizada, recebeu IP e resolveu `openrouter.ai` por DNS diretamente. Não houve requisição HTTPS nem chamada a um modelo. O programa de voz anterior foi restaurado e a gravação verificada. As credenciais não foram adicionadas ao projeto.
 
 O usuário aprovou testar a ativação local por voz após validar o Wi-Fi, sem botão como requisito para o teste de ativação. Começar com uma palavra pronta suportada no P4, sinal visível ao ativar e detecção de pausa para encerrar a captura; testar a frase personalizada «Oi, Pato» separadamente. Não transmitir áudio antes da ativação e não guardar gravações no piloto.
+
+
+## Teste autônomo de texto
+
+`idf.py -DPATO_LLM=ON app` gera a imagem que faz uma única chamada HTTPS ao DeepSeek V4 Flash via OpenRouter. A compilação não recebe dados da rede nem chave. A configuração temporária é transferida pela serial, sem eco, e a inicialização seguinte a remove logicamente antes de usar. Recomenda-se revogar a chave de bancada após o teste; a exclusão lógica não é apagamento físico da flash. Apenas o status HTTP e a verificação da resposta ficam no resultado da bancada.
+
+A imagem `98bc209` foi verificada e gravada em `app0` com backup cobrindo a área afetada; o programa confirmou o preparo da configuração. O teste de alimentação exclusivamente pela fonte USB e a leitura do resultado ainda estão pendentes. A chamada usa somente a frase sintética «Responda apenas: PATO OK», sem áudio nem dados pessoais.
