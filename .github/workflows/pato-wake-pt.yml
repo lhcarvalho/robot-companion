@@ -14,6 +14,8 @@ jobs:
           cd firmware/bench/pato-wake-pt
           cc -std=c11 -Wall -Wextra -Werror -I main tests/listen_logic_test.c -o /tmp/pato-listen-test
           /tmp/pato-listen-test
+          cc -std=c11 -Wall -Wextra -Werror -I main tests/pato_eyes_test.c -o /tmp/pato-eyes-test
+          /tmp/pato-eyes-test
   pato-wake:
     runs-on: ubuntu-latest
     timeout-minutes: 14
