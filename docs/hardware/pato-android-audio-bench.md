@@ -10,3 +10,7 @@ Foram compilados para `esp32:esp32:waveshare_esp32_p4_nano_wifi6_db` com Arduino
 | `Pato-restaurar-olhos-0x10000.bin` | [pato_olhar_suave_spi](https://github.com/lhcarvalho/robot-companion/blob/debce9578b136e9da50a7aff3a53c8629c8ca55a/firmware/bench/pato-nano/pato_olhar_suave_spi/pato_olhar_suave_spi.ino) | 348208 | `46d63b87538bdf2ed21cc9e254fa9fed201bd0d6dd2d7fb244e5e5e6d115766a` |
 
 O esptool 5.3.1 validou os cabeçalhos, checksums e hashes de ambos. A tabela de partições e o bootloader **gerados nas duas compilações** são idênticos, com app0 em `0x10000`. A tabela da placa física ainda precisa ser checada antes da gravação de aplicação isolada. Não usar Erase Flash nem alterar eFuses. Arquivos binários disponibilizados ao proprietário separadamente. O código da placa ainda é o dos olhos. O próximo teste é identificar a unidade no gravador, preferir backup antes de escrever, e confirmar retorno de voz e restauração da animação.
+
+## Leitura no gravador Android
+
+O ESP Flasher v0.1.0 identificou ESP32-P4 rev. 3.2 e flash de 16 MB, mas mostrou `Flash encryption: Yes`. Uma leitura de 4096 bytes a partir de `0x8000` começou com o identificador de entrada ESP-IDF (`0x50AA`), mas não continha uma segunda entrada válida nem checksum de tabela verificável. Isso não confirma criptografia nem mapa de gravação. Não gravar, apagar ou alterar eFuses. Quando houver acesso ao notebook, confirmar com `esptool --chip esp32p4 --port <porta> get-security-info` e repetir a leitura da tabela com ferramenta oficial. Não houve escrita na placa nesta etapa.
