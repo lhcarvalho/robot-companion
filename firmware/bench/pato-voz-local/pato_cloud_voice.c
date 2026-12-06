@@ -30,6 +30,8 @@ static gpio_num_t amp;
 static int64_t turn_start;
 static const int16_t zeros[480];
 static esp_http_client_handle_t speech_conn;
+static bool last_transport_failed;
+bool pato_cloud_transport_failed(void){return last_transport_failed;}
 extern void pato_llm_release_idle(void);
 static void release_speech_idle(void){
     if(speech_conn){esp_http_client_cleanup(speech_conn);speech_conn=NULL;}
@@ -175,6 +177,9 @@ static bool push_pcm(pm_state *s,const uint8_t *data,size_t n) {
 
 /* 1: success; 0: nothing played, safe to fall back; -1: interrupted after start. */
 int pato_cloud_speak(const char *text,int64_t started,unsigned mode) {
+    last_transport_failed=false;
+    const char *phase="allocation";
+    esp_err_t transport_error=ESP_OK;
     const bool live=(mode&PATO_VOICE_LIVE_FLAG)!=0;
     const bool pipeline=(mode&PATO_VOICE_PIPE_FLAG)!=0;
     mode &= ~(PATO_VOICE_LIVE_FLAG|PATO_VOICE_PIPE_FLAG);
@@ -220,6 +225,7 @@ int pato_cloud_speak(const char *text,int64_t started,unsigned mode) {
        .method=HTTP_METHOD_POST,.timeout_ms=5000,.keep_alive_enable=true,.disable_auto_redirect=true,
        .crt_bundle_attach=esp_crt_bundle_attach,.event_handler=headers,.user_data=&h,
        .buffer_size=2048,.buffer_size_tx=2048};
+    phase="init";
     if(!speech_conn)speech_conn=esp_http_client_init(&cfg);
     client=speech_conn;
     if(!client||esp_http_client_set_user_data(client,&h)!=ESP_OK||
@@ -228,11 +234,17 @@ int pato_cloud_speak(const char *text,int64_t started,unsigned mode) {
     if(esp_http_client_set_header(client,"Authorization",auth)!=ESP_OK||
        esp_http_client_set_header(client,"Content-Type","application/json")!=ESP_OK||
        esp_http_client_set_header(client,"Accept-Encoding","identity")!=ESP_OK)goto done;
-    if(esp_http_client_open(client,strlen(body))!=ESP_OK)goto done;
-    if(esp_http_client_write(client,body,strlen(body))!=(int)strlen(body))goto done;
+    phase="connect";
+    transport_error=esp_http_client_open(client,strlen(body));
+    if(transport_error!=ESP_OK){last_transport_failed=true;goto done;}
+    phase="write";
+    if(esp_http_client_write(client,body,strlen(body))!=(int)strlen(body)){last_transport_failed=true;goto done;}
+    phase="headers";
     (void)esp_http_client_fetch_headers(client);
     http=esp_http_client_get_status_code(client);
+    if(http<=0)last_transport_failed=true;
     if(http!=200||!h.accept_pcm)goto done;
+    phase="audio";
     while(total<pre){
         int64_t remaining=5000-(esp_timer_get_time()-attempt_start)/1000;
         if(remaining<=0)goto done;
@@ -277,6 +289,14 @@ done:
             if(atomic_load(&audio_failed)||result!=1)result=audio_first?-1:0;
             else if(!audio_first)result=0;
         }
+    }
+    if(result==0){
+        int detail=0,flags=0;
+        esp_err_t tls=client?esp_http_client_get_and_clear_last_tls_error(client,&detail,&flags):ESP_OK;
+        printf("PATO TTS DIAG phase=%s err=%d tls=%d detail=%d heap=%u largest=%u\n",
+            phase,(int)transport_error,(int)tls,detail,
+            (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT),
+            (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
     }
     printf("PATO VOICE CLOUD END %s http=%d bytes=%u result=%d elapsed_ms=%lld\n",label,http,(unsigned)total,result,
            (long long)((esp_timer_get_time()-attempt_start)/1000));
