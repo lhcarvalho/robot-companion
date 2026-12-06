@@ -19,3 +19,10 @@ Protocolo: dizer «Olá, ESP» três vezes a cerca de 30 cm, com ao menos dois s
 Após «Olá, ESP», o verde indica que a janela de escuta está aberta. A pergunta pode começar sem esperar uma saudação. A detecção de fala local (WebRTC VAD no ESP-SR) encerra a janela após uma pausa: 160 ms de silêncio interno ao detector mais 640 ms da máquina de estados, antes de desenhar o azul. O início não deve encerrar pela pausa da própria palavra de ativação; há uma margem inicial de 220 ms. Sem fala nova, a janela dura no máximo 5 s; limite absoluto 15 s.
 
 O build `70e61f8` passou nos testes automatizados de pausa, retomada, entrada sem fala, limite e transbordo do relógio. Foi gravado e o modo azul/escuta iniciou na placa. O usuário confirmou que o verde se manteve durante sua fala e voltou ao azul quando parou. Na janela monitorada, a serial confirmou ao menos duas sessões encerradas por pausa, ambas com início de fala registrado. Não foi medido o intervalo real desde a última sílaba. Não salva nem transmite áudio e não dá resposta falada.
+
+
+## Olhos em repouso e em escuta
+
+Referência visual aprovada: mesmos olhos ciano; no repouso, pálpebras discretamente mais baixas e pupilas ligeiramente para baixo; ao ouvir, pálpebras abrem de forma gradual e as pupilas sobem para a frente. Ambos os estados mantêm micro-olhadas e piscadas, com menos deslocamento na escuta. A pequena barra azul/verde conserva a checagem visual sem pintar a tela inteira. A tarefa de desenho não altera o fluxo de voz nem os tempos de pausa.
+
+A versão `3d55b1f` passou na compilação do ESP32-P4 e nos testes automatizados de geometria dos olhos e estados de escuta. O notebook ficou offline antes da gravação; animação na placa ainda não verificada.
