@@ -232,6 +232,7 @@ typedef struct {
     size_t cap,n,sent;
     int64_t start,ttft,first;
     double cost;
+    const char *resolved;
     bool done,upstream_error,have_cost,have_finish,truncated;
     pato_sentence_fn emit;
     void *ctx;
@@ -258,6 +259,11 @@ static bool llm_event(void *opaque,const char *data) {
     if(cJSON_GetObjectItemCaseSensitive(j,"error")){
         s->upstream_error=true;cJSON_Delete(j);return false;
     }
+    const char *model=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(j,"model"));
+    if(model){
+        if(!strcmp(model,PATO_LUNA))s->resolved="luna";
+        else if(!strcmp(model,PATO_GEMMA))s->resolved="gemma";
+    }
     const cJSON *usage=cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(j,"usage"),"cost");
     if(cJSON_IsNumber(usage)){s->cost=usage->valuedouble;s->have_cost=true;}
     const cJSON *choice=cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(j,"choices"),0);
@@ -283,22 +289,22 @@ static bool llm_msg(cJSON *messages,const char *role,const char *content) {
     if(!cJSON_AddItemToArray(messages,m)){cJSON_Delete(m);return false;}
     return cJSON_AddStringToObject(m,"role",role)&&cJSON_AddStringToObject(m,"content",content);
 }
-static int llm_attempt(const char *question,pato_llm_stream *s,bool reasoning,bool luna_only) {
+static int llm_attempt(const char *question,pato_llm_stream *s,bool reasoning,bool gemma_only) {
     cJSON *root=cJSON_CreateObject();
     int http=-4; bool drained=false;
     char auth[168]={0},*body=NULL;
     if(!root)goto done;
     cJSON *p=cJSON_AddObjectToObject(root,"provider"),*messages=cJSON_AddArrayToObject(root,"messages");
     if(!p||!messages||
-       !cJSON_AddStringToObject(root,"model",luna_only?PATO_LUNA:PATO_GEMMA)||
+       !cJSON_AddStringToObject(root,"model",gemma_only?PATO_GEMMA:PATO_LUNA)||
        !cJSON_AddStringToObject(p,"sort","latency")||!cJSON_AddStringToObject(p,"data_collection","deny")||!cJSON_AddBoolToObject(p,"zdr",true)||
        !cJSON_AddBoolToObject(root,"stream",true)||!cJSON_AddNumberToObject(root,"max_tokens",150)||
        !cJSON_AddNumberToObject(root,"temperature",0.7))goto done;
-    if(!luna_only){
+    if(!gemma_only){
         cJSON *m=cJSON_AddArrayToObject(root,"models");
         cJSON *g=m?cJSON_CreateString(PATO_GEMMA):NULL,*l=m?cJSON_CreateString(PATO_LUNA):NULL;
         if(!m||!g||!l){cJSON_Delete(g);cJSON_Delete(l);goto done;}
-        cJSON_AddItemToArray(m,g);cJSON_AddItemToArray(m,l);
+        cJSON_AddItemToArray(m,l);cJSON_AddItemToArray(m,g);
     }
     cJSON *usage=cJSON_AddObjectToObject(root,"usage");
     if(!usage||!cJSON_AddBoolToObject(usage,"include",true))goto done;
@@ -388,8 +394,8 @@ int pato_chat_stream(const char *question,char *out,size_t cap,pato_sentence_fn 
         memcpy(history[history_count].answer,out,s->n+1);
         ++history_count;
     }
-    printf("PATO LLM STREAM http=%d ttft_ms=%lld first_sentence_ms=%lld usage_cost=%.9f cost_present=%d\n",
-        http,(long long)(s->ttft?(s->ttft-start)/1000:-1),
+    printf("PATO LLM STREAM http=%d model=%s ttft_ms=%lld first_sentence_ms=%lld usage_cost=%.9f cost_present=%d\n",
+        http,s->resolved?s->resolved:"unknown",(long long)(s->ttft?(s->ttft-start)/1000:-1),
         (long long)(s->first?(s->first-start)/1000:-1),s->cost,s->have_cost);
     scrub(s,sizeof *s);free(s);
     return http;
