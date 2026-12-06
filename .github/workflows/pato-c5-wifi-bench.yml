@@ -10,10 +10,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - join: 'OFF'
+          - llm: 'OFF'
+            join: 'OFF'
             artifact: pato-c5-wifi-app
-          - join: 'ON'
+          - llm: 'OFF'
+            join: 'ON'
             artifact: pato-c5-wifi-join
+          - llm: 'ON'
+            join: 'OFF'
+            artifact: pato-c5-openrouter-test
     runs-on: ubuntu-latest
     timeout-minutes: 12
     container: espressif/idf:v5.5.5
@@ -24,7 +29,7 @@ jobs:
         run: |
           . /opt/esp/idf/export.sh
           cd firmware/bench/pato-c5-wifi
-          idf.py -DPATO_JOIN=${{ matrix.join }} app
+          idf.py -DPATO_JOIN=${{ matrix.join }} -DPATO_LLM=${{ matrix.llm }} app
           grep -q '^CONFIG_ESP_HOSTED_CP_TARGET_ESP32C5=y' sdkconfig
           grep -q '^CONFIG_SLAVE_IDF_TARGET_ESP32C5=y' sdkconfig
           sha256sum build/pato_c5_wifi_scan.bin
