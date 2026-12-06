@@ -66,3 +66,5 @@ Luiz confirmou no teste presencial com a nova rota que o texto ficou certo na te
 ## Conversa: Whisper → DeepSeek → tela
 
 O teste mantém «Olá, ESP», o toque de carinho, os olhos e o narizinho de escuta. Whisper continua transcrevendo no OpenRouter. O texto não vazio segue em uma nova chamada, sem áudio, com o alias `~deepseek/deepseek-flash-latest`. Não há histórico, ferramentas ou fala sintetizada. A tela mantém «Ouvi» para conferência e acrescenta «Pato»; em falha do segundo serviço, a transcrição continua visível. As duas rotas exigem retenção zero e não há fallback que relaxe essa condição. A fala só sai da Nano quando há um turno de voz detectado. Não registrar áudio, segredos nem conteúdo de conversa no Git ou na serial.
+
+O alias respondeu a uma pergunta sintética com HTTP 200, resolvendo para `deepseek/deepseek-v4.1-flash-1017`, mantendo a seleção de retenção zero. A imagem `58f9db3` passou na compilação e nos testes, foi gravada e iniciou olhos, toque e «Olá, ESP». Wi-Fi da Nano reconectado. O fluxo com fala real e resposta na tela aguarda a primeira tentativa presencial. Nenhum conteúdo da conversa entra nos logs.
