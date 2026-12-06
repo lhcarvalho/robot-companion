@@ -176,7 +176,7 @@ static esp_err_t text_draw(const pato_text_page_t *p) {
             const uint8_t bits=pato_glyph_row(p->cells[y/20][col],(y%20)/2);
             for(int x=0;x<12;x++){
                 const uint16_t color=x<10 && (bits&(1u<<(4-x/2)))?ink:0;
-                const int i=2*(col*12+x);
+                const int i=2*pato_text_wire_x(col*12+x,width);
                 pixels[i]=(uint8_t)(color>>8);pixels[i+1]=(uint8_t)color;
             }
         }

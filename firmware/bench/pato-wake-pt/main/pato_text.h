@@ -46,3 +46,8 @@ static inline pato_text_page_t pato_text_page(const char *s,size_t from) {
     p.next=s[i]?i:0;
     return p;
 }
+
+/* The back of the landscape panel consumes each visible row right to left. */
+static inline unsigned pato_text_wire_x(unsigned x,unsigned width) {
+    return width-1-x;
+}

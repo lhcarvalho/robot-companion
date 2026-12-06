@@ -1,6 +1,8 @@
 #include <assert.h>
 #include "pato_text.h"
 int main(void) {
+    assert(pato_text_wire_x(0,252)==251 && pato_text_wire_x(251,252)==0);
+    assert(pato_text_wire_x(10,252)==241 && pato_text_wire_x(11,252)==240);
     const char *s="Olá, Pato!\nVocê entendeu?\nAçúcar.";
     pato_text_page_t p=pato_text_page(s,0);
     assert(p.cells[0][2]==0xe1 && p.cells[1][3]==0xea);
