@@ -14,3 +14,5 @@ O esptool 5.3.1 validou os cabeçalhos, checksums e hashes de ambos. A tabela de
 ## Leitura no gravador Android
 
 O ESP Flasher v0.1.0 identificou ESP32-P4 rev. 3.2 e flash de 16 MB, mas mostrou `Flash encryption: Yes`. Uma leitura de 4096 bytes a partir de `0x8000` começou com o identificador de entrada ESP-IDF (`0x50AA`), mas não continha uma segunda entrada válida nem checksum de tabela verificável. Isso não confirma criptografia nem mapa de gravação. Não gravar, apagar ou alterar eFuses. Quando houver acesso ao notebook, confirmar com `esptool --chip esp32p4 --port <porta> get-security-info` e repetir a leitura da tabela com ferramenta oficial. Não houve escrita na placa nesta etapa.
+
+O proprietário desconectou o gravador e confirmou que os olhos voltaram na tela após RESET. O teste de áudio aguarda o notebook; não foi gravado firmware pelo Android.
