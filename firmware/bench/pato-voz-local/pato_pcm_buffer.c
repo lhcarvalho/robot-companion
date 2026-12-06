@@ -26,6 +26,7 @@ static gpio_num_t speaker;
 static bool amp_seen;
 static unsigned run_ab;
 extern int pato_cloud_speak(const char *,int64_t,unsigned);
+extern bool pato_cloud_transport_failed(void);
 extern void pato_start_metric(const char *,int64_t);
 static int16_t *raw_pcm;
 static size_t raw_used;
@@ -88,7 +89,8 @@ static bool speak_piece(const char *text,unsigned ab,bool pipeline);
 extern void pato_audio_wait(void);
 typedef struct { char text[384]; bool end,local; } sentence_job;
 static QueueHandle_t voice_jobs;
-static SemaphoreHandle_t voice_done;
+static SemaphoreHandle_t voice_done,llm_gate;
+extern void pato_llm_release_idle(void);
 static bool skip_whole_reply;
 static bool output_started;
 static void voice_worker(void *unused) {
@@ -107,10 +109,12 @@ static bool voice_worker_ready(void) {
     if(voice_jobs)return true;
     voice_jobs=xQueueCreate(3,sizeof(sentence_job));
     voice_done=xSemaphoreCreateBinary();
-    if(voice_jobs&&voice_done&&xTaskCreate(voice_worker,"pato_voice",12288,NULL,3,NULL)==pdPASS)return true;
+    llm_gate=xSemaphoreCreateMutex();
+    if(voice_jobs&&voice_done&&llm_gate&&xTaskCreate(voice_worker,"pato_voice",12288,NULL,3,NULL)==pdPASS)return true;
     if(voice_jobs)vQueueDelete(voice_jobs);
     if(voice_done)vSemaphoreDelete(voice_done);
-    voice_jobs=NULL;voice_done=NULL;
+    if(llm_gate)vSemaphoreDelete(llm_gate);
+    voice_jobs=NULL;voice_done=NULL;llm_gate=NULL;
     return false;
 }
 static bool queue_sentence(void *ctx,const char *text,size_t len) {
@@ -146,7 +150,9 @@ int pato_diag_chat_reply(const char *text, char *reply, size_t cap)
         if(!voice_worker_ready())return pato_chat_reply(text,reply,cap);
         const bool local=local_voice_selected();
         output_started=false;
+        xSemaphoreTake(llm_gate,portMAX_DELAY);
         const int status=pato_chat_stream(text,reply,cap,queue_sentence,(void *)&local);
+        xSemaphoreGive(llm_gate);
         sentence_job end={.end=true};
         xQueueSend(voice_jobs,&end,portMAX_DELAY);
         xSemaphoreTake(voice_done,portMAX_DELAY);
@@ -233,8 +239,17 @@ static bool speak_piece(const char *text,unsigned ab,bool pipeline)
     if (!text || !*text || pcm) return false;
     const int64_t started = esp_timer_get_time();
     if((ab==0 && !local_voice_selected()) || ab==4 || ab==5 || ab==6 || ab==7) {
-        const int cloud=!ab?pato_cloud_speak(text,started,PATO_VOICE_KOKORO|PATO_VOICE_LIVE_FLAG|(pipeline?PATO_VOICE_PIPE_FLAG:0)):
-                             pato_cloud_speak(text,started,ab);
+        const unsigned flags=PATO_VOICE_KOKORO|PATO_VOICE_LIVE_FLAG|(pipeline?PATO_VOICE_PIPE_FLAG:0);
+        int cloud=!ab?pato_cloud_speak(text,started,flags):pato_cloud_speak(text,started,ab);
+        if(!ab&&!cloud&&pato_cloud_transport_failed()&&llm_gate&&
+            xSemaphoreTake(llm_gate,pdMS_TO_TICKS(5500))==pdTRUE){
+            // Give TLS space on the Nano if the concurrent first attempt failed.
+            // Never retry once the first samples have started to play.
+            pato_llm_release_idle();
+            puts("PATO TTS RETRY kokoro");
+            cloud=pato_cloud_speak(text,started,flags);
+            xSemaphoreGive(llm_gate);
+        }
         if(cloud!=0) return cloud>0;
     }
     pato_audio_wait();
