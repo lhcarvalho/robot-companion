@@ -31,12 +31,13 @@
 bool pato_stt_connect(void);
 int pato_stt_transcribe(const int16_t *,size_t,char *,size_t);
 int pato_chat_reply(const char *,char *,size_t);
+#define PATO_SCREEN_TEXT_CAP (PATO_TEXT_CAP+420)
 static QueueHandle_t text_queue;
 static TaskHandle_t stt_task_handle;
 static atomic_bool stt_busy,stt_connected;
 
 static void text_publish(const char *message) {
-    char copy[PATO_TEXT_CAP]={0};
+    char copy[PATO_SCREEN_TEXT_CAP]={0};
     snprintf(copy,sizeof copy,"%s",message);
     xQueueOverwrite(text_queue,copy);
 }
@@ -289,7 +290,7 @@ static void eyes_task(void *unused) {
     int touch_open=256,touch_from=256;
     int64_t touch_at=now;
     uint32_t seed=0x0b1a3d11u;
-    char screen_text[PATO_TEXT_CAP]={0};
+    char screen_text[PATO_SCREEN_TEXT_CAP]={0};
     pato_text_page_t screen_page={0};
     int64_t text_until=0,next_page=0;
     if(eyes_status(false)!=ESP_OK){puts("PATO EYES ERROR INDICATOR");vTaskDelete(NULL);return;}
@@ -397,12 +398,12 @@ static void stt_worker(void *arg) {
         const int status=pato_stt_transcribe(rec->pcm,rec->count,result,sizeof result);
         pato_record_wipe(rec);
         if(status==200){
-            char card[PATO_TEXT_CAP]={0},answer[384]={0};
-            snprintf(card,sizeof card,"Ouvi:\n%.*s\n\nPensando...",350,result);
+            char card[PATO_SCREEN_TEXT_CAP]={0},answer[384]={0};
+            snprintf(card,sizeof card,"Ouvi:\n%s\n\nPensando...",result);
             text_publish(card);
             const int chat_status=pato_chat_reply(result,answer,sizeof answer);
-            if(chat_status==200)snprintf(card,sizeof card,"Ouvi:\n%.*s\n\nPato:\n%s",350,result,answer);
-            else snprintf(card,sizeof card,"Ouvi:\n%.*s\n\nPato: sem resposta.",350,result);
+            if(chat_status==200)snprintf(card,sizeof card,"Ouvi:\n%s\n\nPato:\n%s",result,answer);
+            else snprintf(card,sizeof card,"Ouvi:\n%s\n\nPato: sem resposta.",result);
             text_publish(card);
             volatile char *a=answer,*c=card;
             for(size_t i=0;i<sizeof answer;i++)a[i]=0;
@@ -453,7 +454,7 @@ void app_main(void) {
     }
     if(xTaskCreatePinnedToCore(touch_task,"pato_touch",3072,NULL,2,NULL,1)!=pdPASS)
         puts("PATO TOUCH ERROR TASK");
-    text_queue=xQueueCreate(1,PATO_TEXT_CAP);
+    text_queue=xQueueCreate(1,PATO_SCREEN_TEXT_CAP);
     if(!text_queue){puts("PATO WAKE ERROR TEXT_QUEUE");return;}
     if(xTaskCreatePinnedToCore(eyes_task,"pato_eyes",6144,NULL,3,NULL,1)!=pdPASS){
         puts("PATO WAKE ERROR EYES_TASK");return;
