@@ -30,6 +30,10 @@ static gpio_num_t amp;
 static int64_t turn_start;
 static const int16_t zeros[480];
 static esp_http_client_handle_t speech_conn;
+extern void pato_llm_release_idle(void);
+static void release_speech_idle(void){
+    if(speech_conn){esp_http_client_cleanup(speech_conn);speech_conn=NULL;}
+}
 
 bool pato_tts_init(i2s_chan_handle_t ch,gpio_num_t pin) {
     driver=ch;
@@ -38,7 +42,18 @@ bool pato_tts_init(i2s_chan_handle_t ch,gpio_num_t pin) {
 }
 int pato_timed_transcribe(const int16_t *audio,size_t n,char *text,size_t cap) {
     turn_start=esp_timer_get_time();
-    return pato_stt_transcribe(audio,n,text,cap);
+    if(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)<45000){
+        release_speech_idle();
+        pato_llm_release_idle();
+    }
+    int status=pato_stt_transcribe(audio,n,text,cap);
+    if(status==-4){
+        release_speech_idle();
+        pato_llm_release_idle();
+        status=pato_stt_transcribe(audio,n,text,cap);
+        printf("PATO STT RETRY %d\n",status);
+    }
+    return status;
 }
 void pato_start_metric(const char *mode,int64_t started){
     int64_t now=esp_timer_get_time();
