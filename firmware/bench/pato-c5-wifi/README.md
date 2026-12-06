@@ -32,3 +32,10 @@ O usuário aprovou testar a ativação local por voz após validar o Wi-Fi, sem 
 `idf.py -DPATO_LLM=ON app` gera a imagem que faz uma única chamada HTTPS ao DeepSeek V4 Flash via OpenRouter. A compilação não recebe dados da rede nem chave. A configuração temporária é transferida pela serial, sem eco, e a inicialização seguinte a remove logicamente antes de usar. Recomenda-se revogar a chave de bancada após o teste; a exclusão lógica não é apagamento físico da flash. Apenas o status HTTP e a verificação da resposta ficam no resultado da bancada.
 
 A imagem `98bc209` foi verificada e gravada em `app0` com backup cobrindo a área afetada; o programa confirmou o preparo da configuração. O teste foi executado após RESET físico, usando o USB do notebook para alimentação. A chamada saiu da Nano pelo Wi-Fi, sem usar o notebook para fazer a requisição. O resultado persistido foi `PATO LLM RESULT 200 1`: HTTP 200 e confirmação da resposta de texto esperada. A variante de alimentação exclusiva por carregador não foi testada. Ativação, captação e resposta falada também não foram testadas nesta etapa. A chamada usa somente a frase sintética «Responda apenas: PATO OK», sem áudio nem dados pessoais.
+
+
+Após ler o resultado, o aplicativo de voz anterior foi restaurado e a gravação verificada.
+
+## Próximo marco: ativação local
+
+Testar [`wn10_pt_olaesp` do ESP-SR 2.6.2](https://components.espressif.com/components/espressif/esp-sr/versions/2.6.2/readme), frase «Olá ESP», no P4 com o ES8311 mono PCM 16 kHz. O teste local deve dar um sinal visível ao reconhecer a frase e nenhum sinal ao ouvir uma conversa comum. Não fazer chamadas de rede nem salvar gravações. Antes de gravar, verificar como o modelo será carregado sem sobrescrever as partições existentes. A frase personalizada «Oi, Pato» e o fluxo completo de voz seguem separados.
