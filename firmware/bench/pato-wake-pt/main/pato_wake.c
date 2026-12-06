@@ -10,6 +10,7 @@
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "driver/i2s_std.h"
+#include "driver/spi_master.h"
 #include "esp_err.h"
 #include "esp_timer.h"
 #include "esp_afe_sr_models.h"
@@ -25,7 +26,8 @@
 
 extern const uint8_t model_bin_start[] asm("_binary_srmodels_bin_start");
 static i2s_chan_handle_t rx, tx;
-static int16_t chirp[480];
+static uint8_t lcd_line[480] __attribute__((aligned(4)));
+static spi_device_handle_t lcd;
 static int16_t history[N_TAPS];
 static unsigned hist_pos;
 static const int16_t filter[N_TAPS]={-32,31,136,226,125,-306,-912,-1143,-314,1862,4876,7536,8597,7536,4876,1862,-314,-1143,-912,-306,125,226,136,31,-32};
@@ -77,17 +79,54 @@ static esp_err_t audio_start(void) {
     return ESP_OK;
 }
 
-static void beep(void) {
-    size_t sent;
-    gpio_set_level(AMP_GPIO,1);
-    for (int block=0;block<12;block++){
-        int amp=(block==0 || block==11)?400:950;
-        for(size_t i=0;i<sizeof chirp/sizeof chirp[0];i++)
-            chirp[i]=((i%48)<24)?amp:-amp;
-        if(i2s_channel_write(tx,chirp,sizeof chirp,&sent,200)!=ESP_OK) break;
+/* LCD wiring and panel bring-up follow the existing Pato SPI eye sketch. */
+#define LCD_DC GPIO_NUM_23
+#define LCD_RESET GPIO_NUM_4
+static esp_err_t lcd_bytes(bool is_data,const uint8_t *buf,size_t n) {
+    gpio_set_level(LCD_DC,is_data);
+    spi_transaction_t op={.length=n*8,.tx_buffer=buf};
+    if(n<=4){
+        op.flags=SPI_TRANS_USE_TXDATA;
+        for(size_t k=0;k<n;k++) op.tx_data[k]=buf[k];
     }
-    vTaskDelay(pdMS_TO_TICKS(45));
-    gpio_set_level(AMP_GPIO,0);
+    return spi_device_polling_transmit(lcd,&op);
+}
+static esp_err_t lcd_cmd(uint8_t cmd,const uint8_t *data,size_t n) {
+    esp_err_t e=lcd_bytes(false,&cmd,1);
+    return e==ESP_OK && n ? lcd_bytes(true,data,n) : e;
+}
+static esp_err_t lcd_single(uint8_t cmd,uint8_t value) {
+    return lcd_cmd(cmd,&value,1);
+}
+static esp_err_t lcd_start(void) {
+    gpio_config_t pins={.pin_bit_mask=(1ULL<<LCD_DC)|(1ULL<<LCD_RESET),.mode=GPIO_MODE_OUTPUT};
+    TRY(gpio_config(&pins));
+    spi_bus_config_t bus={.mosi_io_num=32,.miso_io_num=-1,.sclk_io_num=33,
+        .quadwp_io_num=-1,.quadhd_io_num=-1,.max_transfer_sz=512};
+    TRY(spi_bus_initialize(SPI2_HOST,&bus,SPI_DMA_CH_AUTO));
+    spi_device_interface_config_t dev={.clock_speed_hz=8000000,.mode=0,.spics_io_num=22,.queue_size=1};
+    TRY(spi_bus_add_device(SPI2_HOST,&dev,&lcd));
+    TRY(gpio_set_level(LCD_RESET,0)); vTaskDelay(pdMS_TO_TICKS(35));
+    TRY(gpio_set_level(LCD_RESET,1)); vTaskDelay(pdMS_TO_TICKS(150));
+    TRY(lcd_cmd(0x01,NULL,0)); vTaskDelay(pdMS_TO_TICKS(150));
+    TRY(lcd_cmd(0x11,NULL,0)); vTaskDelay(pdMS_TO_TICKS(150));
+    TRY(lcd_single(0x36,0)); TRY(lcd_single(0x3a,0x55));
+    const uint8_t porch[]={0x0c,0x0c,0,0x33,0x33}, power[]={0xa4,0xa1};
+    TRY(lcd_cmd(0xb2,porch,sizeof porch));
+    TRY(lcd_single(0xb7,0x35)); TRY(lcd_single(0xbb,0x19)); TRY(lcd_single(0xc0,0x2c));
+    TRY(lcd_single(0xc2,1)); TRY(lcd_single(0xc3,0x12)); TRY(lcd_single(0xc4,0x20));
+    TRY(lcd_single(0xc6,0x0f)); TRY(lcd_cmd(0xd0,power,sizeof power));
+    TRY(lcd_cmd(0x21,NULL,0)); TRY(lcd_cmd(0x13,NULL,0));
+    TRY(lcd_cmd(0x29,NULL,0)); vTaskDelay(pdMS_TO_TICKS(120));
+    return ESP_OK;
+}
+static esp_err_t lcd_color(uint16_t rgb565) {
+    const uint8_t x[]={0,0,0,239},y[]={0,0,1,63};
+    TRY(lcd_cmd(0x2a,x,sizeof x)); TRY(lcd_cmd(0x2b,y,sizeof y));
+    TRY(lcd_cmd(0x2c,NULL,0));
+    for(int i=0;i<240;i++){lcd_line[2*i]=(uint8_t)(rgb565>>8);lcd_line[2*i+1]=(uint8_t)rgb565;}
+    for(int row=0;row<320;row++) TRY(lcd_bytes(true,lcd_line,sizeof lcd_line));
+    return ESP_OK;
 }
 static int16_t reduce(const int16_t *in) {
     for (int i=0;i<3;i++) {
@@ -141,10 +180,10 @@ void app_main(void) {
     if(!pcm || !raw){puts("PATO WAKE ERROR ALLOC"); free(pcm); free(raw); return;}
     if(audio_start()!=ESP_OK){free(pcm);free(raw);return;}
     vTaskDelay(pdMS_TO_TICKS(180));
-    puts("PATO WAKE SPEAKER SELFTEST");
-    beep();
-    vTaskDelay(pdMS_TO_TICKS(180));
-    beep();
+    if(lcd_start()!=ESP_OK || lcd_color(0x001f)!=ESP_OK){
+        puts("PATO WAKE ERROR LCD");return;
+    }
+    puts("PATO WAKE DISPLAY BLUE");
     listener=xTaskGetCurrentTaskHandle();
     int threshold=afe->set_wakenet_threshold(afe_state,1,0.56f);
     if(xTaskCreate(inspect_audio,"pato_afe_fetch",6144,NULL,6,NULL)!=pdPASS){
@@ -154,6 +193,7 @@ void app_main(void) {
     fflush(stdout);
     int64_t last_levels=0, ignore_until=esp_timer_get_time()+500000;
     int peak=0, count=0;
+    bool show_green=false;
     while(1){
         size_t got=0;
         if(i2s_channel_read(rx,raw,3*n*sizeof *raw,&got,700)!=ESP_OK ||
@@ -168,13 +208,18 @@ void app_main(void) {
             int v=abs((int)pcm[i]);
             if(v>peak)peak=v;
         }
+        if(now>=ignore_until && show_green) {
+            lcd_color(0x001f);
+            puts("PATO WAKE DISPLAY BLUE");
+            show_green=false;
+        }
         if(now>=ignore_until) afe->feed(afe_state,pcm);
         uint32_t heard=ulTaskNotifyTake(pdTRUE,0);
         if(now>=ignore_until && heard){
             printf("PATO WAKE DETECTED %d\n",++count);
             fflush(stdout);
-            beep();
-            ignore_until=esp_timer_get_time()+900000;
+            if(lcd_color(0x07e0)==ESP_OK) {show_green=true;puts("PATO WAKE DISPLAY GREEN");}
+            ignore_until=esp_timer_get_time()+1300000;
         }
         if(now-last_levels>=3000000){
             printf("PATO WAKE PEAK %d\n",peak);
