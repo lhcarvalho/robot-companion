@@ -29,8 +29,14 @@ void app_main(void)
     CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     CHECK(esp_wifi_start());
     puts("PATO WIFI READY");
-    for (int attempt = 1; attempt <= 3; ++attempt) {
-        wifi_scan_config_t scan = {.scan_type = WIFI_SCAN_TYPE_PASSIVE};
+    uint8_t mac[6];
+    printf("PATO WIFI RADIO STATUS %s\n", esp_err_to_name(esp_wifi_get_mac(WIFI_IF_STA, mac)));
+    for (int attempt = 1; attempt <= 2; ++attempt) {
+        wifi_scan_config_t scan = {
+            .scan_type = attempt == 1 ? WIFI_SCAN_TYPE_PASSIVE : WIFI_SCAN_TYPE_ACTIVE,
+            .scan_time = { .passive = 350, .active = { .min = 100, .max = 160 } },
+        };
+        printf("PATO WIFI SCAN START %s\n", attempt == 1 ? "PASSIVE" : "ACTIVE");
         CHECK(esp_wifi_scan_start(&scan, true));
         uint16_t count = 0;
         CHECK(esp_wifi_scan_get_ap_num(&count));
