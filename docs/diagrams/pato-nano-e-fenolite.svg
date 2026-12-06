@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1420" viewBox="0 0 1080 1420">
+<defs><pattern id="holes" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="3.2" fill="#9b5b2b"/><circle cx="10" cy="10" r="1.5" fill="#fcf1da"/></pattern><style>text{font-family:DejaVu Sans,sans-serif;fill:#15303c}.k{font-size:20px;font-weight:700;fill:#14768a}.title{font-size:52px;font-weight:700}.h{font-size:29px;font-weight:700}.m{font-size:23px;font-weight:700}.t{font-size:22px}.sm{font-size:19px;fill:#49626c}.c{stroke:#14768a;stroke-width:5;fill:none;stroke-linecap:round;stroke-linejoin:round}.p{stroke:#873e99}.o{stroke:#bb5b26}</style></defs>
+<rect width="1080" height="1420" fill="#faf8f1"/>
+<text x="55" y="62" class="k">PATO   /   DETALHE DE MONTAGEM</text>
+<text x="52" y="125" class="title">Nano + placa de fenolite</text>
+<text x="55" y="170" class="t">Duas placas lado a lado. Nenhum fio soldado na Nano.</text>
+
+<rect x="45" y="215" width="990" height="548" rx="23" fill="#e9f2ef"/>
+<text x="72" y="264" class="h">1   Como as placas ficam presas</text>
+<text x="77" y="311" class="sm">Vista de lado · o número de vias dos plugs ainda não está definido</text>
+
+<!-- mechanical floor, boards and spacers -->
+<rect x="80" y="630" width="915" height="23" rx="5" fill="#a7bdbe"/>
+<text x="531" y="692" class="sm" text-anchor="middle">Suporte interno da cabeça (plástico)</text>
+<g stroke="#566c74" stroke-width="3" fill="#d5dfe0">
+<rect x="134" y="542" width="23" height="88"/><rect x="397" y="542" width="23" height="88"/><rect x="658" y="553" width="22" height="77"/><rect x="906" y="553" width="22" height="77"/></g>
+<g fill="#566c74"><rect x="130" y="522" width="31" height="8" rx="3"/><rect x="393" y="522" width="31" height="8" rx="3"/><rect x="654" y="534" width="30" height="8" rx="3"/><rect x="902" y="534" width="30" height="8" rx="3"/></g>
+<rect x="110" y="530" width="354" height="24" rx="4" fill="#27676e"/>
+<rect x="112" y="472" width="52" height="56" rx="5" fill="#80969e"/><rect x="208" y="483" width="79" height="44" rx="5" fill="#708b95"/>
+<rect x="628" y="541" width="318" height="22" rx="4" fill="#d69b62"/>
+<circle cx="784" cy="564" r="5" fill="#91592c"/><circle cx="798" cy="564" r="5" fill="#91592c"/><circle cx="812" cy="564" r="5" fill="#91592c"/>
+<text x="278" y="589" class="m" text-anchor="middle">Nano (ESP32-P4)</text>
+<text x="787" y="595" class="m" text-anchor="middle">Fenolite (a adaptadora)</text>
+<!-- pins at top and detachable harness -->
+<g stroke="#a1753d" stroke-width="5"><path d="M321 531 V463 M337 531 V463 M353 531 V463 M369 531 V463"/></g>
+<rect x="307" y="428" width="78" height="40" rx="6" fill="#233c48"/>
+<path d="M326 425 C330 370 493 380 548 408 Q589 426 648 425 L732 425 Q758 430 758 483" class="c"/>
+<path d="M338 425 C345 380 500 389 547 415 Q587 432 644 433 L727 433 Q750 437 750 483" class="c"/>
+<path d="M351 425 C362 390 500 397 543 422 Q582 440 638 441 L723 441 Q742 444 742 483" class="c"/>
+<rect x="721" y="483" width="57" height="30" rx="6" fill="#eef8f6" stroke="#14768a" stroke-width="3"/>
+<rect x="715" y="517" width="69" height="23" rx="5" fill="#14768a"/>
+<rect x="783" y="505" width="8" height="19" rx="3" fill="#14768a"/>
+<path d="M305 443 H265 L226 391 H105" class="c"/>
+<text x="95" y="357" class="m">Plugue fêmea em bloco</text>
+<text x="95" y="383" class="sm">Encaixa por cima nos pinos da Nano.</text>
+<text x="780" y="366" class="m">Chicote curto</text>
+<text x="780" y="394" class="sm">Fios juntos e presos.</text>
+<text x="806" y="479" class="m">Plugue com trava</text>
+<text x="806" y="505" class="sm">Lado da fenolite.</text>
+<text x="74" y="733" class="sm">Parafusos + espaçadores sustentam as placas. O cabo não sustenta nada.</text>
+
+<rect x="45" y="790" width="990" height="504" rx="23" fill="#f0eee5"/>
+<text x="72" y="838" class="h">2   O que passa pela fenolite</text>
+<rect x="671" y="863" width="326" height="212" rx="15" fill="#fff4e5" stroke="#aa6939" stroke-width="3"/>
+<rect x="689" y="945" width="290" height="110" rx="6" fill="url(#holes)"/>
+<text x="834" y="905" class="m" text-anchor="middle">Placa intermediária</text>
+<text x="834" y="932" class="sm" text-anchor="middle">Conectores e resistores</text>
+<rect x="678" y="966" width="27" height="27" rx="5" fill="#14768a"/>
+<rect x="678" y="1019" width="27" height="29" rx="5" fill="#873e99"/>
+<text x="82" y="910" class="m">Tela</text>
+<text x="82" y="938" class="sm">Plugue branco atual + 8 vias em um só cabo.</text>
+<path d="M492 923 H567 Q596 923 596 948 V979 H674" class="c"/>
+<text x="82" y="997" class="m">3 zonas de toque</text>
+<text x="82" y="1025" class="sm">3 fios separados; um resistor em série por zona.</text>
+<path d="M549 1033 H674 M549 1024 H674 M549 1042 H674" class="c p" style="stroke-width:3"/>
+<rect x="72" y="1096" width="935" height="168" rx="14" fill="#fff"/>
+<text x="96" y="1136" class="m">Ficam fora da fenolite</text>
+<text x="96" y="1174" class="t">Câmera → cabo flat no conector CAM. Mic → já está na Nano.</text>
+<text x="96" y="1206" class="t">Alto-falante → conector próprio da Nano.</text>
+<text x="96" y="1238" class="t">Servos → sinal pela interface do servo; energia em cabo separado.</text>
+<text x="55" y="1344" class="sm">Embaixo da fenolite: cada furo é isolado. Você faz as ligações com fios soldados.</text>
+<text x="55" y="1375" class="sm">Esquema de montagem, sem escala. Conferir acesso, polaridade e continuidade.</text>
+</svg>
