@@ -15,8 +15,9 @@
 #include "esp_err.h"
 #include "esp_timer.h"
 #include "esp_afe_sr_models.h"
-#include "esp_wn_iface.h"
-#include "esp_wn_models.h"
+#include "esp_mn_iface.h"
+#include "esp_mn_models.h"
+#include "esp_mn_speech_commands.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "model_path.h"
@@ -322,12 +323,42 @@ static const esp_afe_sr_iface_t *afe;
 static esp_afe_sr_data_t *afe_state;
 static TaskHandle_t listener;
 static atomic_bool latest_vad;
+static const esp_mn_iface_t *phrase_model;
+static model_iface_data_t *phrase_state;
+static int phrase_chunk;
+static int16_t phrase_pcm[1024];
+static size_t phrase_used;
+
+static void inspect_phrase(const int16_t *pcm,size_t n) {
+    static bool paused;
+    if(atomic_load(&eyes_listening)) {
+        if(!paused){phrase_used=0;phrase_model->clean(phrase_state);paused=true;}
+        return;
+    }
+    paused=false;
+    for(size_t i=0;i<n;i++) {
+        phrase_pcm[phrase_used++]=pcm[i];
+        if(phrase_used!=(size_t)phrase_chunk) continue;
+        phrase_used=0;
+        const esp_mn_state_t state=phrase_model->detect(phrase_state,phrase_pcm);
+        if(state==ESP_MN_STATE_DETECTED) {
+            const esp_mn_results_t *hit=phrase_model->get_results(phrase_state);
+            if(hit && hit->num>0 && hit->command_id[0]==1) {
+                printf("PATO PHRASE OLA_PATO %.3f\n",(double)hit->prob[0]);
+                xTaskNotifyGive(listener);
+            }
+            phrase_model->clean(phrase_state);
+            return;
+        }
+        if(state==ESP_MN_STATE_TIMEOUT)phrase_model->clean(phrase_state);
+    }
+}
 static void inspect_audio(void *arg) {
     for (;;) {
         afe_fetch_result_t *r=afe->fetch(afe_state);
         if(r && r->ret_value==ESP_OK) {
             atomic_store(&latest_vad,r->vad_state==VAD_SPEECH);
-            if(r->wakeup_state==WAKENET_DETECTED) xTaskNotifyGive(listener);
+            if(r->data && r->data_size>0) inspect_phrase(r->data,(size_t)r->data_size/sizeof(int16_t));
         } else {
             atomic_store(&latest_vad,false);
             vTaskDelay(pdMS_TO_TICKS(10));
@@ -338,8 +369,19 @@ static void inspect_audio(void *arg) {
 void app_main(void) {
     puts("PATO WAKE START");
     srmodel_list_t *models=srmodel_load(model_bin_start);
-    char *name=models?esp_srmodel_filter(models,ESP_WN_PREFIX,"pt_olaesp"):NULL;
+    char *name=models?esp_srmodel_filter(models,"mn7","en"):NULL;
     if(!name){puts("PATO WAKE ERROR MODEL_MISSING");return;}
+    phrase_model=esp_mn_handle_from_name(name);
+    phrase_state=phrase_model?phrase_model->create(name,6000):NULL;
+    if(!phrase_state){puts("PATO WAKE ERROR MODEL_PHRASE");return;}
+    phrase_chunk=phrase_model->get_samp_chunksize(phrase_state);
+    if(phrase_chunk<1 || phrase_chunk>1024){puts("PATO WAKE ERROR CHUNK_PHRASE");return;}
+    // Approximate Brazilian Portuguese /oˈla ˈpatu/ in the English MN7 phoneme inventory.
+    if(esp_mn_commands_alloc(phrase_model,phrase_state)!=ESP_OK ||
+       esp_mn_commands_phoneme_add(1,"ola pato","bLn PnTo")!=ESP_OK ||
+       esp_mn_commands_update()!=NULL){
+        puts("PATO WAKE ERROR MODEL_GRAMMAR");return;
+    }
     afe_config_t *cfg=afe_config_init("M",models,AFE_TYPE_SR,AFE_MODE_LOW_COST);
     if(!cfg){puts("PATO WAKE ERROR MODEL_CONFIG");return;}
     cfg->aec_init=false;
@@ -350,9 +392,7 @@ void app_main(void) {
     cfg->vad_mode=VAD_MODE_2;
     cfg->vad_min_speech_ms=96;
     cfg->vad_min_noise_ms=160;
-    cfg->wakenet_init=true;
-    cfg->wakenet_model_name=name;
-    cfg->wakenet_mode=DET_MODE_95;
+    cfg->wakenet_init=false;
     cfg->agc_init=true;
     afe=esp_afe_handle_from_config(cfg);
     afe_state=afe?afe->create_from_config(cfg):NULL;
@@ -375,11 +415,10 @@ void app_main(void) {
     }
     puts("PATO EYES ANIMATION STARTED");
     listener=xTaskGetCurrentTaskHandle();
-    int threshold=afe->set_wakenet_threshold(afe_state,1,0.56f);
     if(xTaskCreate(inspect_audio,"pato_afe_fetch",6144,NULL,6,NULL)!=pdPASS){
         puts("PATO WAKE ERROR AFE_TASK");return;
     }
-    printf("PATO WAKE READY %s %d afe threshold_status=%d\n",name,n,threshold);
+    printf("PATO WAKE READY %s %d afe phrase=OLA_PATO chunk=%d\n",name,n,phrase_chunk);
     fflush(stdout);
     int64_t last_levels=0, wake_allowed_after=esp_timer_get_time()+500000;
     int peak=0, count=0;

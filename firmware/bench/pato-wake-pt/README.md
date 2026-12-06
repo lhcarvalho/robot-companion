@@ -34,3 +34,7 @@ O teste presencial anterior mostrou os olhos de lado. A correção usa o mesmo m
 **Regra de evolução:** novas funções somam às já aprovadas. Antes de considerar uma revisão pronta, repetir na Nano o teste de proximidade, toque sustentado e soltura, piscadas e micro-olhadas nos dois estados, ativação por «Olá, ESP», barra verde durante a fala e retorno ao azul na pausa. Distinguir protótipos isolados de uma versão integrada. Não marcar como validado no hardware até testar.
 
 O firmware `329c6d3` passou nos testes de lógica e na compilação do ESP32-P4. Gravado apenas na partição do aplicativo, com cópia de segurança da versão anterior. A serial confirmou inicialização dos olhos, do GPIO2 e da detecção local de voz, com amostras do microfone. Orientação, toque/soltura e ativação em conjunto aguardam retorno do teste presencial.
+
+## Piloto offline: «Olá, Pato»
+
+O teste mantém o visual em paisagem, a aproximação e o carinho, o indicador e a janela de escuta. Substitui apenas o gatilho fixo «Olá, ESP» por uma gramática local MultiNet7 (`mn7_en`) de frase única com fonemas aproximados de português brasileiro. É um experimento com modelo acústico de inglês, não um WakeNet treinado em português; medir acertos, falsos disparos e continuidade da fala. Nenhum áudio é persistido ou enviado. Versão anterior com «Olá, ESP» preservada para voltar se necessário. Protocolo: cinco ativações com «Olá, Pato», três falas sem a frase, uma pergunta sem pausa e um toque sustentado durante a escuta.
