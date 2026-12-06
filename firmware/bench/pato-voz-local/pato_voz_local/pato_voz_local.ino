@@ -61,16 +61,48 @@ private:
 static PatoSpeechOut sink;
 static ESpeak voice(sink);
 static bool ready=false;
-static bool profile(unsigned n) {
+static unsigned activeTimbre=0;
+static int rateWpm=150,pitch=53,range=50,wordGap=0,engineVolume=90;
+static bool setTimbre(unsigned n) {
     const char *names[]={"pt-br","pt-br+f2","pt-br+m2"};
-    if(n>=3||!voice.setVoice(names[n])){
-        Serial.println("PATO LOCAL TTS VOICE FAILED");
-        return false;
-    }
-    voice.setRate(n==1?145:150);
-    voice.setVolume(90);
-    voice.setPitch(n==1?62:n==2?43:53);
-    voice.setPitchRange(n==1?64:50);
+    if(n>=3||!voice.setVoice(names[n]))return false;
+    activeTimbre=n;
+    return true;
+}
+static void applyOptions() {
+    voice.setRate(rateWpm);
+    voice.setVolume(engineVolume);
+    voice.setPitch(pitch);
+    voice.setPitchRange(range);
+    voice.setWordGap(wordGap);
+}
+static void reportOptions() {
+    Serial.printf("PATO LOCAL TTS SETTINGS timbre=%u gain=%u rate=%d pitch=%d range=%d gap=%d volume=%d\n",
+                  activeTimbre,sink.gainPercent,rateWpm,pitch,range,wordGap,engineVolume);
+}
+static void changeOption(char *args) {
+    char *separator=strchr(args,' ');
+    if(!separator){Serial.println("PATO LOCAL TTS OPTION ERROR");return;}
+    *separator++=0;
+    char *end;
+    const long n=strtol(separator,&end,10);
+    if(end==separator||*end||n<0||n>250){Serial.println("PATO LOCAL TTS OPTION ERROR");return;}
+    if(!strcmp(args,"timbre")&&n<=2){if(!setTimbre((unsigned)n)){Serial.println("PATO LOCAL TTS VOICE FAILED");return;}}
+    else if(!strcmp(args,"gain")&&n>=70&&n<=160)sink.gainPercent=(unsigned)n;
+    else if(!strcmp(args,"rate")&&n>=100&&n<=220)rateWpm=(int)n;
+    else if(!strcmp(args,"pitch")&&n>=25&&n<=75)pitch=(int)n;
+    else if(!strcmp(args,"range")&&n>=20&&n<=80)range=(int)n;
+    else if(!strcmp(args,"gap")&&n<=12)wordGap=(int)n;
+    else if(!strcmp(args,"volume")&&n>=50&&n<=100)engineVolume=(int)n;
+    else{Serial.println("PATO LOCAL TTS OPTION ERROR");return;}
+    applyOptions();reportOptions();
+}
+static bool profile(unsigned n) {
+    if(!setTimbre(n)){Serial.println("PATO LOCAL TTS VOICE FAILED");return false;}
+    rateWpm=n==1?145:150;
+    pitch=n==1?62:n==2?43:53;
+    range=n==1?64:50;
+    applyOptions();
     Serial.printf("PATO LOCAL TTS PROFILE %u GAIN %u\n",n,sink.gainPercent);
     return true;
 }
@@ -127,6 +159,8 @@ void loop() {
             line[used]=0;
             if(!overflow){
                 if(used==1 && line[0]>='0' && line[0]<='2')profile((unsigned)(line[0]-'0'));
+                else if(!strcmp(line,"s"))reportOptions();
+                else if(used>2 && line[0]=='c' && line[1]==' ')changeOption(line+2);
                 else if(!strcmp(line,"p"))speak("Olá! Eu sou o Pato. Minha voz está sendo gerada aqui.");
                 else if(used>2 && line[0]=='f' && line[1]==' ')speak(line+2);
             }
