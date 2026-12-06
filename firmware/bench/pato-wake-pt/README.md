@@ -48,3 +48,7 @@ Luiz confirmou na bancada que «Olá, ESP» voltou a funcionar após a restaura�
 ## Captura para transcrição
 
 Checkpoint offline: após «Olá, ESP», a mesma janela aprovada guarda PCM mono 16 kHz em RAM por até 15 s (480.000 bytes). Inclui o quadro do disparo, descarta se não houver fala nova e limpa o buffer no fim. O primeiro teste só imprime a quantidade de amostras, nunca conteúdo de áudio. Não há rede, credenciais, arquivo de gravação nem transcrição mockada como resultado. O teste com voz real e a exibição da transcrição dependem de integrar o serviço autorizado. A animação e o carinho continuam ativos.
+
+### Piloto integrado na Nano
+
+O build `42cb535` passou nos testes de escuta, toque, WAV e paginação. Foi gravado apenas na partição do aplicativo, com retorno ao firmware aprovado disponível. A Nano inicializou o WakeNet, olhos e toque e se conectou ao Wi-Fi. Depois da ativação, envia no máximo um trecho de 15 s com fala detectada para a API de transcrição do OpenRouter por HTTPS, em português e com seleção de rota sem retenção solicitada; nenhuma requisição no caso de ativação sem fala. O texto usa a área acima dos olhos, com acentos e paginação. Credenciais de bancada ficam em RAM; o notebook só configurou e alimentou a Nano. A resposta da API e o que efetivamente aparece na tela aguardam a primeira fala confirmada no teste.
