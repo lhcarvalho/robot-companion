@@ -12,6 +12,7 @@
 #include "driver/i2s_std.h"
 #include "esp_err.h"
 #include "esp_timer.h"
+#include "esp_afe_sr_models.h"
 #include "esp_wn_iface.h"
 #include "esp_wn_models.h"
 #include "freertos/FreeRTOS.h"
@@ -102,25 +103,56 @@ static int16_t reduce(const int16_t *in) {
     return (int16_t)boosted;
 }
 
+static const esp_afe_sr_iface_t *afe;
+static esp_afe_sr_data_t *afe_state;
+static TaskHandle_t listener;
+static void inspect_audio(void *arg) {
+    for (;;) {
+        afe_fetch_result_t *r=afe->fetch(afe_state);
+        if(r && r->ret_value==ESP_OK && r->wakeup_state==WAKENET_DETECTED)
+            xTaskNotifyGive(listener);
+        if(!r || r->ret_value!=ESP_OK) vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
 void app_main(void) {
     puts("PATO WAKE START");
     srmodel_list_t *models=srmodel_load(model_bin_start);
     char *name=models?esp_srmodel_filter(models,ESP_WN_PREFIX,"pt_olaesp"):NULL;
     if(!name){puts("PATO WAKE ERROR MODEL_MISSING");return;}
-    const esp_wn_iface_t *wn=esp_wn_handle_from_name(name);
-    if(!wn){puts("PATO WAKE ERROR MODEL_IFACE");return;}
-    model_iface_data_t *state=wn->create(name,DET_MODE_95);
-    if(!state || wn->get_samp_rate(state)!=16000){
-        puts("PATO WAKE ERROR MODEL_FORMAT");return;
-    }
-    int n=wn->get_samp_chunksize(state);
-    if(n<1 || n>1024){puts("PATO WAKE ERROR CHUNK");return;}
+    afe_config_t *cfg=afe_config_init("M",models,AFE_TYPE_SR,AFE_MODE_LOW_COST);
+    if(!cfg){puts("PATO WAKE ERROR MODEL_CONFIG");return;}
+    cfg->aec_init=false;
+    cfg->se_init=false;
+    cfg->ns_init=false;
+    cfg->vad_init=false;
+    cfg->wakenet_init=true;
+    cfg->wakenet_model_name=name;
+    cfg->wakenet_mode=DET_MODE_95;
+    cfg->agc_init=true;
+    afe=esp_afe_handle_from_config(cfg);
+    afe_state=afe?afe->create_from_config(cfg):NULL;
+    afe_config_free(cfg);
+    if(!afe_state){puts("PATO WAKE ERROR MODEL_INIT");return;}
+    int n=afe->get_feed_chunksize(afe_state);
+    int channels=afe->get_feed_channel_num(afe_state);
+    if(n<1 || n>1024 || channels!=1){puts("PATO WAKE ERROR CHUNK");return;}
     int16_t *pcm=calloc(n,sizeof *pcm),*raw=calloc(3*n,sizeof *raw);
     if(!pcm || !raw){puts("PATO WAKE ERROR ALLOC"); free(pcm); free(raw); return;}
     if(audio_start()!=ESP_OK){free(pcm);free(raw);return;}
-    printf("PATO WAKE READY %s %d\n",name,n);
+    vTaskDelay(pdMS_TO_TICKS(180));
+    puts("PATO WAKE SPEAKER SELFTEST");
+    beep();
+    vTaskDelay(pdMS_TO_TICKS(180));
+    beep();
+    listener=xTaskGetCurrentTaskHandle();
+    int threshold=afe->set_wakenet_threshold(afe_state,1,0.56f);
+    if(xTaskCreate(inspect_audio,"pato_afe_fetch",6144,NULL,6,NULL)!=pdPASS){
+        puts("PATO WAKE ERROR AFE_TASK");return;
+    }
+    printf("PATO WAKE READY %s %d afe threshold_status=%d\n",name,n,threshold);
     fflush(stdout);
-    int64_t last_levels=0, ignore_until=0;
+    int64_t last_levels=0, ignore_until=esp_timer_get_time()+500000;
     int peak=0, count=0;
     while(1){
         size_t got=0;
@@ -136,11 +168,13 @@ void app_main(void) {
             int v=abs((int)pcm[i]);
             if(v>peak)peak=v;
         }
-        if(now>=ignore_until && wn->detect(state,pcm)==WAKENET_DETECTED){
+        if(now>=ignore_until) afe->feed(afe_state,pcm);
+        uint32_t heard=ulTaskNotifyTake(pdTRUE,0);
+        if(now>=ignore_until && heard){
             printf("PATO WAKE DETECTED %d\n",++count);
             fflush(stdout);
             beep();
-            ignore_until=esp_timer_get_time()+800000;
+            ignore_until=esp_timer_get_time()+900000;
         }
         if(now-last_levels>=3000000){
             printf("PATO WAKE PEAK %d\n",peak);
