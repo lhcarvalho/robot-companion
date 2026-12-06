@@ -1,0 +1,30 @@
+name: Pato offline Portuguese wake bench
+on:
+  push:
+    branches: [bench/pato-wake-pt]
+permissions:
+  contents: read
+jobs:
+  pato-wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    container: espressif/idf:v5.5.5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build app-only firmware with embedded model
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          cd firmware/bench/pato-wake-pt
+          idf.py app
+          grep -q '^CONFIG_SR_WN_WN10_PT_OLAESP=y' sdkconfig
+          grep -aq 'wn10_pt_olaesp' build/srmodels/srmodels.bin
+          test -s build/pato_wake_pt.bin
+          sha256sum build/pato_wake_pt.bin build/srmodels/srmodels.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pato-wake-pt-app
+          path: |
+            firmware/bench/pato-wake-pt/build/pato_wake_pt.bin
+            firmware/bench/pato-wake-pt/build/pato_wake_pt.elf
+            firmware/bench/pato-wake-pt/sdkconfig
