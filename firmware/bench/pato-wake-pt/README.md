@@ -44,3 +44,7 @@ Luiz aprovou na bancada a integração dos olhos em paisagem e do carinho, e ped
 Luiz testou «Olá, Pato» e não obteve reconhecimento. Não houve disparo na janela serial observada; o microfone entregava amostras e o modelo iniciou. A tentativa com fonemas aproximados ficou preservada nos commits `573d153` e `fa4e4dd`. A Nano voltou à imagem aprovada `329c6d3` com «Olá, ESP»; a serial confirmou inicialização do WakeNet, da animação e do GPIO2. Para retomar «Olá, Pato», priorizar um modelo dedicado em português e verificar acertos e falsos disparos sem remover os comportamentos aprovados.
 
 Luiz confirmou na bancada que «Olá, ESP» voltou a funcionar após a restauração. Esta é a ativação estável até um novo teste dedicado de «Olá, Pato».
+
+## Captura para transcrição
+
+Checkpoint offline: após «Olá, ESP», a mesma janela aprovada guarda PCM mono 16 kHz em RAM por até 15 s (480.000 bytes). Inclui o quadro do disparo, descarta se não houver fala nova e limpa o buffer no fim. O primeiro teste só imprime a quantidade de amostras, nunca conteúdo de áudio. Não há rede, credenciais, arquivo de gravação nem transcrição mockada como resultado. O teste com voz real e a exibição da transcrição dependem de integrar o serviço autorizado. A animação e o carinho continuam ativos.

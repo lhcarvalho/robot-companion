@@ -13,6 +13,7 @@
 #include "driver/i2s_std.h"
 #include "driver/spi_master.h"
 #include "esp_err.h"
+#include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "esp_afe_sr_models.h"
 #include "esp_wn_iface.h"
@@ -22,6 +23,7 @@
 #include "model_path.h"
 #include "listen_logic.h"
 #include "pato_eyes.h"
+#include "pato_record.h"
 #include "pato_touch.h"
 #include "driver/touch_sens.h"
 #include "soc/touch_sensor_channel.h"
@@ -384,6 +386,9 @@ void app_main(void) {
     int64_t last_levels=0, wake_allowed_after=esp_timer_get_time()+500000;
     int peak=0, count=0;
     struct listen_state listen={0};
+    pato_record_t record={0};
+    int16_t *utterance=heap_caps_malloc(PATO_STT_MAX*sizeof(*utterance),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    if(!utterance) puts("PATO STT CAPTURE UNAVAILABLE");
     while(1){
         size_t got=0;
         if(i2s_channel_read(rx,raw,3*n*sizeof *raw,&got,700)!=ESP_OK ||
@@ -398,20 +403,29 @@ void app_main(void) {
             int v=abs((int)pcm[i]);
             if(v>peak)peak=v;
         }
+        pato_record_push(&record,pcm,(size_t)n);
         afe->feed(afe_state,pcm);
         const bool heard=ulTaskNotifyTake(pdTRUE,0)>0;
         const uint32_t ms=(uint32_t)(now/1000);
         const enum listen_event e=listen_step(&listen,ms,heard && now>=wake_allowed_after,
                                              atomic_load(&latest_vad));
         if(e==LISTEN_WAKE){
+            pato_record_begin(&record,utterance,PATO_STT_MAX);
+            // Include the current frame so the first syllable is not lost at trigger time.
+            pato_record_push(&record,pcm,(size_t)n);
             printf("PATO WAKE DETECTED %d\n",++count);
             atomic_store(&eyes_listening,true);
             puts("PATO WAKE LISTEN START");
             fflush(stdout);
         }else if(e==LISTEN_SPEECH){
+            record.speech=true;
             printf("PATO WAKE SPEECH START %u\n",(unsigned)(ms-listen.opened_ms));
             fflush(stdout);
         }else if(e>=LISTEN_END_PAUSE){
+            const size_t samples=pato_record_end(&record);
+            printf("PATO STT CAPTURE %u samples\n",(unsigned)samples);
+            // The offline capture checkpoint meters samples only, then wipes RAM.
+            pato_record_wipe(&record);
             const char *reason=e==LISTEN_END_PAUSE?"pause":e==LISTEN_END_NO_SPEECH?"no_speech":"limit";
             printf("PATO WAKE LISTEN END %s %u\n",reason,(unsigned)(ms-listen.opened_ms));
             atomic_store(&eyes_listening,false);
