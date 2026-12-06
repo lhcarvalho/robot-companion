@@ -10,3 +10,5 @@ Placa: `esp32:esp32:waveshare_esp32_p4_nano_wifi6_db` (Arduino ESP32 3.3.11). Co
 - `pschatzmann/arduino-audio-tools` 5d3fcbd9c5d80104ce4ae0f58c5b497251a9be37
 
 Código de bancada sob GPL-3.0-or-later por ligação com eSpeak NG. As dependências não são vendorizadas nesta branch. Não integrar ao firmware aprovado sem avaliar a licença e o impacto no uso simultâneo de voz, toque e olhos.
+
+A compilação para a Waveshare 3.3.11 informou 1.613.048 bytes de programa. Na Nano, eSpeak iniciou com voz pt-BR a 22.050 Hz. No primeiro teste registrou-se PCM enviado ao I²S e a imagem de conversa foi restaurada; Luiz estava longe e não confirmou som. Depois, com autorização, o piloto foi carregado novamente. Uma repetição registrou 182.110 amostras PCM a 48 kHz (cerca de 3,79 s), com primeiro envio ao I²S em 7 ms após iniciar a síntese (não é latência acústica medida). A audibilidade e a naturalidade continuam pendentes. O piloto ficou ativo por solicitação de Luiz; não restaurar a conversa até ele confirmar que ouviu ou pedir explicitamente a restauração.
