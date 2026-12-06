@@ -18,6 +18,8 @@ jobs:
           /tmp/pato-eyes-test
           cc -std=c11 -Wall -Wextra -Werror -I main tests/pato_record_test.c -o /tmp/pato-record-test
           /tmp/pato-record-test
+          cc -std=c11 -Wall -Wextra -Werror -I main tests/pato_text_test.c -o /tmp/pato-text-test
+          /tmp/pato-text-test
   pato-wake:
     runs-on: ubuntu-latest
     timeout-minutes: 14
