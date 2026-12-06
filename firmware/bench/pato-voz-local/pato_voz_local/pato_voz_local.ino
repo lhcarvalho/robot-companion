@@ -4,9 +4,6 @@
 #include <ESP_I2S.h>
 #include <Wire.h>
 #include "espeak.h"
-#include "data/pt_dict.h"
-#include "data/lang/roa/pt-BR.h"
-#include "data/lang/roa/pt.h"
 
 static constexpr uint32_t outputHz=48000;
 static constexpr int amp=53;
