@@ -13,3 +13,10 @@ Esta imagem de teste é separada dos programas de olhos e voz. Ela compara uma v
 - Novo teste (`0735869`), nas condições normais do Wi-Fi doméstico, sem depender de um hotspot: rádio retornou `ESP_OK`, varredura passiva detectou 62 registros de pontos de acesso e ativa detectou 58. Ambas terminaram. Sem associação, identificação de rede, credenciais ou troca do firmware do C5. A identificação e conexão com uma rede específica ficam para a próxima etapa.
 
 A sequência de aceitação é: detectar redes, conexão com IP, HTTPS e então uma chamada de texto pelo OpenRouter. Nenhuma credencial deve entrar no código, nos logs ou no repositório.
+
+
+## Conexão e critério do piloto de voz
+
+Com `idf.py -DPATO_JOIN=ON app`, compilar o teste isolado de associação e DNS. O teste recebe os dados temporariamente pela serial USB, não ecoa os dados e usa a RAM para a configuração da rede. O primeiro ensaio chegou à entrada serial, mas a rejeitou antes de tentar associar. A voz anterior foi restaurada e verificada. O reteste separa erros de sincronização, entrada, associação e DNS.
+
+Para aprovar o comportamento de voz, o notebook não fará parte do caminho: gravar o firmware, desconectar o USB de dados e alimentar o Pato por uma fonte USB. Um toque dispara uma gravação curta em português; o Pato envia o áudio por HTTPS e recebe o áudio de resposta. O serviço de voz faz STT/TTS em pt-BR e chama o DeepSeek Flash via OpenRouter. A escolha do serviço de voz ainda está pendente. A placa não deve ter as chaves dos provedores. Começar o piloto com fala de um adulto e sem armazenar as gravações.
