@@ -20,3 +20,8 @@ A sequência de aceitação é: detectar redes, conexão com IP, HTTPS e então 
 Com `idf.py -DPATO_JOIN=ON app`, compilar o teste isolado de associação e DNS. O teste recebe os dados temporariamente pela serial USB, não ecoa os dados e usa a RAM para a configuração da rede. O primeiro ensaio chegou à entrada serial, mas a rejeitou antes de tentar associar. A voz anterior foi restaurada e verificada. O reteste separa erros de sincronização, entrada, associação e DNS.
 
 Para aprovar o comportamento de voz, o notebook não fará parte do caminho: gravar o firmware, desconectar o USB de dados e alimentar o Pato por uma fonte USB. Um toque dispara uma gravação curta em português; o Pato envia o áudio por HTTPS e recebe o áudio de resposta. O serviço de voz faz STT/TTS em pt-BR e chama o DeepSeek Flash via OpenRouter. A escolha do serviço de voz ainda está pendente. A placa não deve ter as chaves dos provedores. Começar o piloto com fala de um adulto e sem armazenar as gravações.
+
+
+O reteste `5b6a834` passou: a Nano associou à rede autorizada, recebeu IP e resolveu `openrouter.ai` por DNS diretamente. Não houve requisição HTTPS nem chamada a um modelo. O programa de voz anterior foi restaurado e a gravação verificada. As credenciais não foram adicionadas ao projeto.
+
+O usuário aprovou testar a ativação local por voz após validar o Wi-Fi, sem botão como requisito para o teste de ativação. Começar com uma palavra pronta suportada no P4, sinal visível ao ativar e detecção de pausa para encerrar a captura; testar a frase personalizada «Oi, Pato» separadamente. Não transmitir áudio antes da ativação e não guardar gravações no piloto.
