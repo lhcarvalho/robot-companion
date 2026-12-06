@@ -16,11 +16,13 @@ jobs:
         run: |
           . /opt/esp/idf/export.sh
           cd firmware/bench/pato-c5-wifi
-          idf.py build
+          idf.py app
           grep -q '^CONFIG_ESP_HOSTED_CP_TARGET_ESP32C5=y' sdkconfig
           grep -q '^CONFIG_SLAVE_IDF_TARGET_ESP32C5=y' sdkconfig
           sha256sum build/pato_c5_wifi_scan.bin
       - uses: actions/upload-artifact@v4
         with:
           name: pato-c5-wifi-app
-          path: firmware/bench/pato-c5-wifi/build/pato_c5_wifi_scan.bin
+          path: |
+            firmware/bench/pato-c5-wifi/build/pato_c5_wifi_scan.bin
+            firmware/bench/pato-c5-wifi/sdkconfig
