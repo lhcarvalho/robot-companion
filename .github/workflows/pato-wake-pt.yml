@@ -5,6 +5,15 @@ on:
 permissions:
   contents: read
 jobs:
+  listen-logic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check pause and listen-state transitions
+        run: |
+          cd firmware/bench/pato-wake-pt
+          cc -std=c11 -Wall -Wextra -Werror -I main tests/listen_logic_test.c -o /tmp/pato-listen-test
+          /tmp/pato-listen-test
   pato-wake:
     runs-on: ubuntu-latest
     timeout-minutes: 14
