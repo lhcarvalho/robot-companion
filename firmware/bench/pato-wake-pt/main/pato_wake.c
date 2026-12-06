@@ -5,6 +5,7 @@
  * No input audio is saved or transmitted.
  */
 #include <stdint.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "driver/gpio.h"
@@ -19,6 +20,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "model_path.h"
+#include "listen_logic.h"
 
 #define AMP_GPIO GPIO_NUM_53
 #define PCM_RATE 48000
@@ -145,12 +147,17 @@ static int16_t reduce(const int16_t *in) {
 static const esp_afe_sr_iface_t *afe;
 static esp_afe_sr_data_t *afe_state;
 static TaskHandle_t listener;
+static atomic_bool latest_vad;
 static void inspect_audio(void *arg) {
     for (;;) {
         afe_fetch_result_t *r=afe->fetch(afe_state);
-        if(r && r->ret_value==ESP_OK && r->wakeup_state==WAKENET_DETECTED)
-            xTaskNotifyGive(listener);
-        if(!r || r->ret_value!=ESP_OK) vTaskDelay(pdMS_TO_TICKS(10));
+        if(r && r->ret_value==ESP_OK) {
+            atomic_store(&latest_vad,r->vad_state==VAD_SPEECH);
+            if(r->wakeup_state==WAKENET_DETECTED) xTaskNotifyGive(listener);
+        } else {
+            atomic_store(&latest_vad,false);
+            vTaskDelay(pdMS_TO_TICKS(10));
+        }
     }
 }
 
@@ -164,7 +171,11 @@ void app_main(void) {
     cfg->aec_init=false;
     cfg->se_init=false;
     cfg->ns_init=false;
-    cfg->vad_init=false;
+    cfg->vad_init=true;
+    cfg->vad_model_name=NULL; // WebRTC VAD: no second model image.
+    cfg->vad_mode=VAD_MODE_2;
+    cfg->vad_min_speech_ms=96;
+    cfg->vad_min_noise_ms=160;
     cfg->wakenet_init=true;
     cfg->wakenet_model_name=name;
     cfg->wakenet_mode=DET_MODE_95;
@@ -191,9 +202,9 @@ void app_main(void) {
     }
     printf("PATO WAKE READY %s %d afe threshold_status=%d\n",name,n,threshold);
     fflush(stdout);
-    int64_t last_levels=0, ignore_until=esp_timer_get_time()+500000;
+    int64_t last_levels=0, wake_allowed_after=esp_timer_get_time()+500000;
     int peak=0, count=0;
-    bool show_green=false;
+    struct listen_state listen={0};
     while(1){
         size_t got=0;
         if(i2s_channel_read(rx,raw,3*n*sizeof *raw,&got,700)!=ESP_OK ||
@@ -208,18 +219,25 @@ void app_main(void) {
             int v=abs((int)pcm[i]);
             if(v>peak)peak=v;
         }
-        if(now>=ignore_until && show_green) {
-            lcd_color(0x001f);
-            puts("PATO WAKE DISPLAY BLUE");
-            show_green=false;
-        }
-        if(now>=ignore_until) afe->feed(afe_state,pcm);
-        uint32_t heard=ulTaskNotifyTake(pdTRUE,0);
-        if(now>=ignore_until && heard){
+        afe->feed(afe_state,pcm);
+        const bool heard=ulTaskNotifyTake(pdTRUE,0)>0;
+        const uint32_t ms=(uint32_t)(now/1000);
+        const enum listen_event e=listen_step(&listen,ms,heard && now>=wake_allowed_after,
+                                             atomic_load(&latest_vad));
+        if(e==LISTEN_WAKE){
             printf("PATO WAKE DETECTED %d\n",++count);
+            if(lcd_color(0x07e0)==ESP_OK) puts("PATO WAKE DISPLAY GREEN");
+            puts("PATO WAKE LISTEN START");
             fflush(stdout);
-            if(lcd_color(0x07e0)==ESP_OK) {show_green=true;puts("PATO WAKE DISPLAY GREEN");}
-            ignore_until=esp_timer_get_time()+1300000;
+        }else if(e==LISTEN_SPEECH){
+            printf("PATO WAKE SPEECH START %u\n",(unsigned)(ms-listen.opened_ms));
+            fflush(stdout);
+        }else if(e>=LISTEN_END_PAUSE){
+            const char *reason=e==LISTEN_END_PAUSE?"pause":e==LISTEN_END_NO_SPEECH?"no_speech":"limit";
+            printf("PATO WAKE LISTEN END %s %u\n",reason,(unsigned)(ms-listen.opened_ms));
+            if(lcd_color(0x001f)==ESP_OK) puts("PATO WAKE DISPLAY BLUE");
+            wake_allowed_after=esp_timer_get_time()+400000;
+            fflush(stdout);
         }
         if(now-last_levels>=3000000){
             printf("PATO WAKE PEAK %d\n",peak);
