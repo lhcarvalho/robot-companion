@@ -107,7 +107,7 @@ static bool voice_worker_ready(void) {
     if(voice_jobs)return true;
     voice_jobs=xQueueCreate(3,sizeof(sentence_job));
     voice_done=xSemaphoreCreateBinary();
-    if(voice_jobs&&voice_done&&xTaskCreate(voice_worker,"pato_voice",6144,NULL,3,NULL)==pdPASS)return true;
+    if(voice_jobs&&voice_done&&xTaskCreate(voice_worker,"pato_voice",12288,NULL,3,NULL)==pdPASS)return true;
     if(voice_jobs)vQueueDelete(voice_jobs);
     if(voice_done)vSemaphoreDelete(voice_done);
     voice_jobs=NULL;voice_done=NULL;
