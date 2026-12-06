@@ -8,6 +8,7 @@ enum {
     PATO_VOICE_FISH=6,
     PATO_VOICE_HEYGEN=7,
     PATO_VOICE_LIVE_FLAG=0x100,
+    PATO_VOICE_PIPE_FLAG=0x200,
 };
 typedef int (*pato_voice_attempt)(const char *,int64_t,unsigned);
 /* Return 0 only when all routes failed before playing; caller uses local
