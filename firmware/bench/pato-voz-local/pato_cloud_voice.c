@@ -1,6 +1,7 @@
 #include "pato_voice_order.h"
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,9 +11,12 @@
 #include "driver/i2s_std.h"
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
+#include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/message_buffer.h"
+#include "freertos/semphr.h"
 
 #define MODEL "hexgrad/kokoro-82m"
 #define VOICE "pm_alex"
@@ -25,6 +29,7 @@ static i2s_chan_handle_t driver;
 static gpio_num_t amp;
 static int64_t turn_start;
 static const int16_t zeros[480];
+static esp_http_client_handle_t speech_conn;
 
 bool pato_tts_init(i2s_chan_handle_t ch,gpio_num_t pin) {
     driver=ch;
@@ -43,7 +48,7 @@ void pato_start_metric(const char *mode,int64_t started){
 typedef struct { bool accept_pcm; unsigned rate; } speech_headers;
 static esp_err_t headers(esp_http_client_event_t *e){
     speech_headers *h=e->user_data;
-    if(e->event_id==HTTP_EVENT_ON_HEADER && e->header_key && e->header_value &&
+    if(h && e->event_id==HTTP_EVENT_ON_HEADER && e->header_key && e->header_value &&
        !strcasecmp(e->header_key,"Content-Type")){
         const char *s=e->header_value;
         h->accept_pcm=!strncasecmp(s,"audio/pcm",9)&&strstr(s,h->rate==44100?"rate=44100":"rate=24000")&&strstr(s,"channels=1");
@@ -57,6 +62,63 @@ static void wipe(void *p,size_t n){
 static bool write_frames(const int16_t *p,size_t count){
     size_t wrote=0, n=count*sizeof(*p);
     return i2s_channel_write(driver,p,n,&wrote,2000)==ESP_OK&&wrote==n;
+}
+enum { PATO_AUDIO_RING=48*1024 };
+static StaticMessageBuffer_t audio_ring_state;
+static MessageBufferHandle_t audio_ring;
+static TaskHandle_t audio_task;
+static SemaphoreHandle_t audio_done;
+static const char *audio_label;
+static int64_t audio_started;
+static atomic_bool audio_failed;
+static bool audio_first;
+static void audio_writer(void *unused) {
+    (void)unused;
+    for(;;) {
+        ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
+        int16_t samples[BLOCK+2];
+        bool live=false;
+        atomic_store(&audio_failed,false);
+        audio_first=false;
+        for(;;) {
+            size_t n=xMessageBufferReceive(audio_ring,samples,sizeof samples,portMAX_DELAY);
+            if(n==1)break;
+            if(!n)continue;
+            if(atomic_load(&audio_failed))continue;
+            if(!live){
+                if(gpio_set_level(amp,1)!=ESP_OK){atomic_store(&audio_failed,true);continue;}
+                live=true;
+                vTaskDelay(pdMS_TO_TICKS(20));
+                pato_start_metric(audio_label,audio_started);
+                audio_first=true;
+            }
+            if((n&1)||!write_frames(samples,n/2))atomic_store(&audio_failed,true);
+        }
+        if(live){
+            for(unsigned i=0;i<8;i++)if(!write_frames(zeros,sizeof zeros/sizeof *zeros))break;
+            vTaskDelay(pdMS_TO_TICKS(40));
+            gpio_set_level(amp,0);
+        }
+        wipe(samples,sizeof samples);
+        xSemaphoreGive(audio_done);
+    }
+}
+static bool audio_prepare(void) {
+    if(audio_task)return true;
+    uint8_t *buf=heap_caps_malloc(PATO_AUDIO_RING,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    if(!buf)return false;
+    audio_ring=xMessageBufferCreateStatic(PATO_AUDIO_RING,buf,&audio_ring_state);
+    audio_done=xSemaphoreCreateBinary();
+    if(audio_ring&&audio_done&&xTaskCreate(audio_writer,"pato_i2s",4096,NULL,4,&audio_task)==pdPASS)return true;
+    if(audio_ring)vMessageBufferDelete(audio_ring);
+    if(audio_done)vSemaphoreDelete(audio_done);
+    free(buf);
+    audio_ring=NULL;audio_done=NULL;audio_task=NULL;
+    return false;
+}
+static bool queue_frames(const int16_t *p,size_t count){
+    const size_t n=count*sizeof(*p);
+    return !atomic_load(&audio_failed)&&xMessageBufferSend(audio_ring,p,n,pdMS_TO_TICKS(2500))==n;
 }
 typedef struct {
     int16_t up[BLOCK+2];
@@ -89,7 +151,7 @@ static bool push_pcm(pm_state *s,const uint8_t *data,size_t n) {
         s->have_last=true;
         s->have_lo=false;
     }
-    return !used||write_frames(s->up,used);
+    return !used||queue_frames(s->up,used);
 }
 
 /* 1: success; 0: nothing played, safe to fall back; -1: interrupted after start. */
@@ -103,10 +165,10 @@ int pato_cloud_speak(const char *text,int64_t started,unsigned mode) {
     const size_t pre=free_demo?13230:7200;
     // Demo commands keep a fixed sentence; the ordered conversation uses only its answer text.
     if(free_demo&&!live) text="Oi, eu sou o Pato. Hoje eu trouxe pão de queijo e suco de uva.";
-    uint8_t *first=malloc(PREBUFFER);
+    uint8_t *first=heap_caps_malloc(PREBUFFER,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     pm_state *s=calloc(1,sizeof(*s));
     int result=0, http=0;
-    bool opened=false, started_audio=false;
+    bool pending_audio=false;
     size_t total=0;
     cJSON *j=cJSON_CreateObject();
     char *body=NULL;
@@ -117,7 +179,7 @@ int pato_cloud_speak(const char *text,int64_t started,unsigned mode) {
     s->rate=h.rate;
     cJSON *p=cJSON_AddObjectToObject(j,"provider");
     const char *model=heygen?"heygen/heygen-voice-1-turbo:free":fish?"fish-audio/s3-pro:free":gemini?"google/gemini-3.8-flash-lite-tts":MODEL;
-    const char *voice=heygen?"nadine":gemini?"Puck":VOICE;
+    const char *voice=heygen?"nadine":gemini?"Puck":live?"pf_dora":VOICE;
     if(!p)goto done;
     if(gemini) {
         if(!cJSON_AddStringToObject(p,"sort","latency"))goto done;
@@ -135,32 +197,41 @@ int pato_cloud_speak(const char *text,int64_t started,unsigned mode) {
     body=cJSON_PrintUnformatted(j);
     if(!body) goto done;
     const esp_http_client_config_t cfg={.url="https://openrouter.ai/api/v1/audio/speech",
-       .method=HTTP_METHOD_POST,.timeout_ms=(gemini||free_demo)?9000:6500,.disable_auto_redirect=true,
+       .method=HTTP_METHOD_POST,.timeout_ms=5000,.keep_alive_enable=true,.disable_auto_redirect=true,
        .crt_bundle_attach=esp_crt_bundle_attach,.event_handler=headers,.user_data=&h,
        .buffer_size=2048,.buffer_size_tx=2048};
-    client=esp_http_client_init(&cfg);
-    if(!client)goto done;
+    if(!speech_conn)speech_conn=esp_http_client_init(&cfg);
+    client=speech_conn;
+    if(!client||esp_http_client_set_user_data(client,&h)!=ESP_OK||
+       esp_http_client_set_timeout_ms(client,5000)!=ESP_OK)goto done;
     snprintf(auth,sizeof auth,"Bearer %s",pato_voice_api_key);
     if(esp_http_client_set_header(client,"Authorization",auth)!=ESP_OK||
        esp_http_client_set_header(client,"Content-Type","application/json")!=ESP_OK||
        esp_http_client_set_header(client,"Accept-Encoding","identity")!=ESP_OK)goto done;
     if(esp_http_client_open(client,strlen(body))!=ESP_OK)goto done;
-    opened=true;
     if(esp_http_client_write(client,body,strlen(body))!=(int)strlen(body))goto done;
     (void)esp_http_client_fetch_headers(client);
     http=esp_http_client_get_status_code(client);
     if(http!=200||!h.accept_pcm)goto done;
     while(total<pre){
-        int n=esp_http_client_read(client,(char*)first+total,pre-total);
+        int64_t remaining=5000-(esp_timer_get_time()-attempt_start)/1000;
+        if(remaining<=0)goto done;
+        esp_http_client_set_timeout_ms(client,(int)remaining);
+        int n=esp_http_client_read(client,(char*)first+total,total?pre-total:1);
         if(n<0)goto done;
         if(n==0)break;
+        if(!total)printf("PATO TTS FIRST_BYTE %s ttfb_ms=%lld\n",label,
+            (long long)((esp_timer_get_time()-attempt_start)/1000));
         total+=(size_t)n;
     }
+    esp_http_client_set_timeout_ms(client,5000);
     if(!total||(total<pre&&(!esp_http_client_is_complete_data_received(client)||total%2)))goto done;
-    if(gpio_set_level(amp,1)!=ESP_OK)goto done;
-    started_audio=true;
-    vTaskDelay(pdMS_TO_TICKS(20));
-    pato_start_metric(label,started);
+    if(!audio_prepare())goto done;
+    audio_label=label;
+    audio_started=started;
+    atomic_store(&audio_failed,false);
+    pending_audio=true;
+    xTaskNotifyGive(audio_task);
     for(size_t i=0;i<total;i+=BLOCK){
         size_t n=total-i;
         if(!push_pcm(s,first+i,n<BLOCK?n:BLOCK))goto done;
@@ -174,17 +245,23 @@ int pato_cloud_speak(const char *text,int64_t started,unsigned mode) {
     }
     if(total<MAX_BYTES&&!s->have_lo&&esp_http_client_is_complete_data_received(client))result=1;
 done:
-    if(started_audio){
-        for(unsigned i=0;i<8;i++)if(!write_frames(zeros,sizeof zeros/sizeof *zeros))break;
-        vTaskDelay(pdMS_TO_TICKS(40));
-        gpio_set_level(amp,0);
-        if(result!=1)result=-1;
+    if(pending_audio){
+        const unsigned char end=0;
+        xMessageBufferSend(audio_ring,&end,1,portMAX_DELAY);
+        xSemaphoreTake(audio_done,portMAX_DELAY);
+        if(atomic_load(&audio_failed)||result!=1)result=audio_first?-1:0;
+        else if(!audio_first)result=0;
     }
     printf("PATO VOICE CLOUD END %s http=%d bytes=%u result=%d elapsed_ms=%lld\n",label,http,(unsigned)total,result,
            (long long)((esp_timer_get_time()-attempt_start)/1000));
     if(client){
-        if(opened)esp_http_client_close(client);
-        esp_http_client_cleanup(client);
+        if(result==1){
+            esp_http_client_set_user_data(client,NULL);
+            esp_http_client_delete_header(client,"Authorization");
+        }else{
+            esp_http_client_cleanup(client);
+            speech_conn=NULL;
+        }
     }
     wipe(auth,sizeof auth);
     if(body){wipe(body,strlen(body));cJSON_free(body);}
