@@ -1,7 +1,7 @@
 name: Pato offline Portuguese wake bench
 on:
   push:
-    branches: [bench/pato-wake-pt]
+    branches: [bench/pato-wake-pt, bench/pato-transcricao]
 permissions:
   contents: read
 jobs:
@@ -16,6 +16,10 @@ jobs:
           /tmp/pato-listen-test
           cc -std=c11 -Wall -Wextra -Werror -I main tests/pato_eyes_test.c -o /tmp/pato-eyes-test
           /tmp/pato-eyes-test
+          cc -std=c11 -Wall -Wextra -Werror -I main tests/pato_record_test.c -o /tmp/pato-record-test
+          /tmp/pato-record-test
+          cc -std=c11 -Wall -Wextra -Werror -I main tests/pato_text_test.c -o /tmp/pato-text-test
+          /tmp/pato-text-test
   pato-wake:
     runs-on: ubuntu-latest
     timeout-minutes: 14

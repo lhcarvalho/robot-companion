@@ -44,3 +44,21 @@ Luiz aprovou na bancada a integração dos olhos em paisagem e do carinho, e ped
 Luiz testou «Olá, Pato» e não obteve reconhecimento. Não houve disparo na janela serial observada; o microfone entregava amostras e o modelo iniciou. A tentativa com fonemas aproximados ficou preservada nos commits `573d153` e `fa4e4dd`. A Nano voltou à imagem aprovada `329c6d3` com «Olá, ESP»; a serial confirmou inicialização do WakeNet, da animação e do GPIO2. Para retomar «Olá, Pato», priorizar um modelo dedicado em português e verificar acertos e falsos disparos sem remover os comportamentos aprovados.
 
 Luiz confirmou na bancada que «Olá, ESP» voltou a funcionar após a restauração. Esta é a ativação estável até um novo teste dedicado de «Olá, Pato».
+
+## Captura para transcrição
+
+Checkpoint offline: após «Olá, ESP», a mesma janela aprovada guarda PCM mono 16 kHz em RAM por até 15 s (480.000 bytes). Inclui o quadro do disparo, descarta se não houver fala nova e limpa o buffer no fim. O primeiro teste só imprime a quantidade de amostras, nunca conteúdo de áudio. Não há rede, credenciais, arquivo de gravação nem transcrição mockada como resultado. O teste com voz real e a exibição da transcrição dependem de integrar o serviço autorizado. A animação e o carinho continuam ativos.
+
+### Piloto integrado na Nano
+
+O build `42cb535` passou nos testes de escuta, toque, WAV e paginação. Foi gravado apenas na partição do aplicativo, com retorno ao firmware aprovado disponível. A Nano inicializou o WakeNet, olhos e toque e se conectou ao Wi-Fi. Depois da ativação, envia no máximo um trecho de 15 s com fala detectada para a API de transcrição do OpenRouter por HTTPS, em português e com seleção de rota sem retenção solicitada; nenhuma requisição no caso de ativação sem fala. O texto usa a área acima dos olhos, com acentos e paginação. Credenciais de bancada ficam em RAM; o notebook só configurou e alimentou a Nano. A resposta da API e o que efetivamente aparece na tela aguardam a primeira fala confirmada no teste.
+
+O primeiro teste presencial exibiu a transcrição, mas o usuário viu o texto espelhado. A correção inverte a ordem de transmissão de cada linha de texto, sem alterar a orientação dos olhos, do toque ou do indicador. A legibilidade precisa ser conferida de novo na tela física.
+
+A imagem da correção passou nos testes automatizados, foi gravada na Nano e inicializou olhos, toque e «Olá, ESP». O Wi-Fi reconectou. A leitura da frase corrigida e a correspondência com o que foi falado aguardam confirmação presencial.
+
+Após nova falha presencial, um teste de API com fala inteiramente sintética reproduziu HTTP 404 no modelo anterior: não havia rota compatível com retenção zero. O mesmo teste com `openai/whisper-large-v3-turbo` retornou HTTP 200 com transcrição não vazia. A troca de modelo mantém `zdr` e `data_collection: deny`, sem alteração na configuração de privacidade da conta. O resultado da troca na Nano ainda precisa de novo teste presencial.
+
+A versão com a rota Whisper foi compilada, gravada apenas na partição do aplicativo e verificada. Na Nano houve inicialização de «Olá, ESP», olhos e toque, seguida de conexão ao Wi-Fi. O reconhecimento real na tela, incluindo a correção do espelhamento, está pendente de novo teste presencial.
+
+Luiz confirmou no teste presencial com a nova rota que o texto ficou certo na tela. Caso curto aprovado de ponta a ponta: ativação, envio pela Nano e exibição legível. Fala contínua sem esperar o indicativo verde, turno sem fala e paginação longa são casos separados ainda não verificados na placa.

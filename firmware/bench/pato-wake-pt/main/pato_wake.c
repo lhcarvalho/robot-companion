@@ -13,6 +13,7 @@
 #include "driver/i2s_std.h"
 #include "driver/spi_master.h"
 #include "esp_err.h"
+#include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "esp_afe_sr_models.h"
 #include "esp_wn_iface.h"
@@ -22,6 +23,22 @@
 #include "model_path.h"
 #include "listen_logic.h"
 #include "pato_eyes.h"
+#include "pato_record.h"
+#include "pato_text.h"
+#include "pato_font.h"
+#include "freertos/queue.h"
+
+bool pato_stt_connect(void);
+int pato_stt_transcribe(const int16_t *,size_t,char *,size_t);
+static QueueHandle_t text_queue;
+static TaskHandle_t stt_task_handle;
+static atomic_bool stt_busy,stt_connected;
+
+static void text_publish(const char *message) {
+    char copy[PATO_TEXT_CAP]={0};
+    snprintf(copy,sizeof copy,"%s",message);
+    xQueueOverwrite(text_queue,copy);
+}
 #include "pato_touch.h"
 #include "driver/touch_sens.h"
 #include "soc/touch_sensor_channel.h"
@@ -150,6 +167,24 @@ static esp_err_t lcd_window(int x0,int y0,int x1,int y1) {
 static esp_err_t face_span(int x0,int x1,int y) {
     return lcd_window(y,x0,y,x1);
 }
+static esp_err_t text_draw(const pato_text_page_t *p) {
+    static uint8_t pixels[PATO_TEXT_COLS*24] __attribute__((aligned(4)));
+    const int width=PATO_TEXT_COLS*12,x0=(320-width)/2;
+    const uint16_t ink=eye_rgb(230,247,247);
+    for(int y=0;y<PATO_TEXT_ROWS*20;y++){
+        for(int col=0;col<PATO_TEXT_COLS;col++){
+            const uint8_t bits=pato_glyph_row(p->cells[y/20][col],(y%20)/2);
+            for(int x=0;x<12;x++){
+                const uint16_t color=x<10 && (bits&(1u<<(4-x/2)))?ink:0;
+                const int i=2*pato_text_wire_x(col*12+x,width);
+                pixels[i]=(uint8_t)(color>>8);pixels[i+1]=(uint8_t)color;
+            }
+        }
+        TRY(face_span(x0,x0+width-1,y+2));
+        TRY(lcd_bytes(true,pixels,sizeof pixels));
+    }
+    return ESP_OK;
+}
 static esp_err_t eyes_status(bool listening) {
     const uint16_t ink=listening?eye_rgb(66,219,142):eye_rgb(52,104,165);
     // A short colored dash stays visible without changing the character's eye color.
@@ -253,6 +288,9 @@ static void eyes_task(void *unused) {
     int touch_open=256,touch_from=256;
     int64_t touch_at=now;
     uint32_t seed=0x0b1a3d11u;
+    char screen_text[PATO_TEXT_CAP]={0};
+    pato_text_page_t screen_page={0};
+    int64_t text_until=0,next_page=0;
     if(eyes_status(false)!=ESP_OK){puts("PATO EYES ERROR INDICATOR");vTaskDelete(NULL);return;}
     for(;;){
         now=esp_timer_get_time()/1000;
@@ -269,6 +307,19 @@ static void eyes_task(void *unused) {
         const int touch_ms=pressed?180:330;
         touch_open=now-touch_at>=touch_ms?touch_target:
             touch_from+(touch_target-touch_from)*smoothstep((int)(now-touch_at),touch_ms)/256;
+        bool redraw=false;
+        if(xQueueReceive(text_queue,screen_text,0)==pdTRUE){
+            screen_page=pato_text_page(screen_text,0);
+            text_until=now+30000;next_page=now+5200;redraw=true;
+        }
+        if((active&&!last_mode) || (text_until && now>=text_until)){
+            if(text_until){memset(screen_text,0,sizeof screen_text);screen_page=(pato_text_page_t){0};redraw=true;}
+            text_until=0;
+        }else if(text_until && screen_page.next && now>=next_page){
+            screen_page=pato_text_page(screen_text,screen_page.next);
+            next_page=now+5200;redraw=true;
+        }
+        if(redraw&&text_draw(&screen_page)!=ESP_OK)puts("PATO STT DISPLAY ERROR");
         if(active!=last_mode){
             if(eyes_status(active)!=ESP_OK){puts("PATO EYES ERROR INDICATOR");vTaskDelete(NULL);return;}
             last_mode=active;
@@ -335,6 +386,25 @@ static void inspect_audio(void *arg) {
     }
 }
 
+static void stt_worker(void *arg) {
+    pato_record_t *rec=arg;
+    atomic_store(&stt_connected,pato_stt_connect());
+    for(;;){
+        ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
+        char result[PATO_TEXT_CAP]={0};
+        const int status=pato_stt_transcribe(rec->pcm,rec->count,result,sizeof result);
+        pato_record_wipe(rec);
+        if(status==200)text_publish(result);
+        else if(status==-3)text_publish("Wi-Fi indisponível.");
+        else if(status==401||status==403)text_publish("Confira a chave da API.");
+        else if(status==429)text_publish("Limite da API.");
+        else if(status==404)text_publish("Sem rota de transcrição.");
+        else text_publish("Não consegui transcrever.");
+        volatile char *p=result;
+        for(size_t i=0;i<sizeof result;i++)p[i]=0;
+        atomic_store(&stt_busy,false);
+    }
+}
 void app_main(void) {
     puts("PATO WAKE START");
     srmodel_list_t *models=srmodel_load(model_bin_start);
@@ -370,6 +440,8 @@ void app_main(void) {
     }
     if(xTaskCreatePinnedToCore(touch_task,"pato_touch",3072,NULL,2,NULL,1)!=pdPASS)
         puts("PATO TOUCH ERROR TASK");
+    text_queue=xQueueCreate(1,PATO_TEXT_CAP);
+    if(!text_queue){puts("PATO WAKE ERROR TEXT_QUEUE");return;}
     if(xTaskCreatePinnedToCore(eyes_task,"pato_eyes",6144,NULL,3,NULL,1)!=pdPASS){
         puts("PATO WAKE ERROR EYES_TASK");return;
     }
@@ -384,6 +456,11 @@ void app_main(void) {
     int64_t last_levels=0, wake_allowed_after=esp_timer_get_time()+500000;
     int peak=0, count=0;
     struct listen_state listen={0};
+    static pato_record_t record;
+    int16_t *utterance=heap_caps_malloc(PATO_STT_MAX*sizeof(*utterance),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    if(!utterance)puts("PATO STT CAPTURE UNAVAILABLE");
+    if(xTaskCreate(stt_worker,"pato_stt",9216,&record,3,&stt_task_handle)!=pdPASS)
+        puts("PATO STT ERROR TASK");
     while(1){
         size_t got=0;
         if(i2s_channel_read(rx,raw,3*n*sizeof *raw,&got,700)!=ESP_OK ||
@@ -398,20 +475,33 @@ void app_main(void) {
             int v=abs((int)pcm[i]);
             if(v>peak)peak=v;
         }
+        if(listen.active)pato_record_push(&record,pcm,(size_t)n);
         afe->feed(afe_state,pcm);
         const bool heard=ulTaskNotifyTake(pdTRUE,0)>0;
         const uint32_t ms=(uint32_t)(now/1000);
-        const enum listen_event e=listen_step(&listen,ms,heard && now>=wake_allowed_after,
+        const enum listen_event e=listen_step(&listen,ms,heard && now>=wake_allowed_after && !atomic_load(&stt_busy),
                                              atomic_load(&latest_vad));
         if(e==LISTEN_WAKE){
+            pato_record_begin(&record,utterance,PATO_STT_MAX);
             printf("PATO WAKE DETECTED %d\n",++count);
             atomic_store(&eyes_listening,true);
             puts("PATO WAKE LISTEN START");
             fflush(stdout);
         }else if(e==LISTEN_SPEECH){
+            record.speech=true;
             printf("PATO WAKE SPEECH START %u\n",(unsigned)(ms-listen.opened_ms));
             fflush(stdout);
         }else if(e>=LISTEN_END_PAUSE){
+            const size_t samples=pato_record_end(&record);
+            printf("PATO STT CAPTURE %u samples\n",(unsigned)samples);
+            if(samples && stt_task_handle && atomic_load(&stt_connected)){
+                atomic_store(&stt_busy,true);
+                text_publish("Transcrevendo...");
+                xTaskNotifyGive(stt_task_handle);
+            } else {
+                if(samples)text_publish("Wi-Fi não configurado.");
+                pato_record_wipe(&record);
+            }
             const char *reason=e==LISTEN_END_PAUSE?"pause":e==LISTEN_END_NO_SPEECH?"no_speech":"limit";
             printf("PATO WAKE LISTEN END %s %u\n",reason,(unsigned)(ms-listen.opened_ms));
             atomic_store(&eyes_listening,false);
