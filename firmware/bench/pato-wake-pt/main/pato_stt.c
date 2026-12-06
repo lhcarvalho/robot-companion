@@ -150,3 +150,74 @@ done:
     if(r){scrub(r,sizeof *r);free(r);}
     printf("PATO STT HTTP %d\n",status);return status;
 }
+
+/* One stateless turn, no tools, no audio, no transcript logging. */
+int pato_chat_reply(const char *question,char *out,size_t cap) {
+    out[0]=0;
+    if(!events||!(xEventGroupGetBits(events)&GOT_IP))return -3;
+    if(!question||!*question)return -5;
+    int status=-4;
+    struct response *r=calloc(1,sizeof(*r));
+    cJSON *root=cJSON_CreateObject();
+    char *body=NULL;
+    if(!r||!root)goto done;
+    cJSON *provider=cJSON_AddObjectToObject(root,"provider");
+    cJSON *reasoning=cJSON_AddObjectToObject(root,"reasoning");
+    cJSON *messages=cJSON_AddArrayToObject(root,"messages");
+    if(!provider||!reasoning||!messages ||
+       !cJSON_AddStringToObject(root,"model","~deepseek/deepseek-flash-latest")||
+       !cJSON_AddStringToObject(provider,"data_collection","deny")||
+       !cJSON_AddBoolToObject(provider,"zdr",true)||
+       !cJSON_AddBoolToObject(reasoning,"enabled",false)||
+       !cJSON_AddNumberToObject(root,"max_tokens",128)||
+       !cJSON_AddBoolToObject(root,"stream",false))goto done;
+    const char *roles[]={"system","user"};
+    const char *contents[]={
+        "Você é o Pato, um robô de mesa. Responda em português do Brasil, em até duas frases curtas, sem Markdown. Se não souber, diga isso. Não finja ter ferramentas, internet ao vivo ou acesso físico.",
+        question
+    };
+    for(unsigned i=0;i<2;i++){
+        cJSON *m=cJSON_CreateObject();
+        if(!m)goto done;
+        if(!cJSON_AddItemToArray(messages,m)){cJSON_Delete(m);goto done;}
+        if(!cJSON_AddStringToObject(m,"role",roles[i])||!cJSON_AddStringToObject(m,"content",contents[i]))goto done;
+    }
+    body=cJSON_PrintUnformatted(root);
+    if(!body)goto done;
+    esp_http_client_config_t cfg={
+        .url="https://openrouter.ai/api/v1/chat/completions",.method=HTTP_METHOD_POST,
+        .crt_bundle_attach=esp_crt_bundle_attach,.disable_auto_redirect=true,
+        .timeout_ms=24000,.event_handler=recv_http,.user_data=r,
+    };
+    esp_http_client_handle_t h=esp_http_client_init(&cfg);
+    if(h){
+        char bearer[sizeof api_key+8];
+        snprintf(bearer,sizeof bearer,"Bearer %s",api_key);
+        if(esp_http_client_set_header(h,"Authorization",bearer)==ESP_OK &&
+           esp_http_client_set_header(h,"Content-Type","application/json")==ESP_OK &&
+           esp_http_client_set_post_field(h,body,(int)strlen(body))==ESP_OK &&
+           esp_http_client_perform(h)==ESP_OK){
+            status=esp_http_client_get_status_code(h);
+            if(status==200){
+                cJSON *result=r->overflow?NULL:cJSON_Parse(r->body);
+                const cJSON *first=cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(result,"choices"),0);
+                cJSON *item=cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(first,"message"),"content");
+                const char *text=cJSON_GetStringValue(item);
+                size_t n=text?strlen(text):0;
+                if(n&&n<cap)memcpy(out,text,n+1);
+                else status=-5;
+                if(text)scrub((void*)text,n);
+                cJSON_Delete(result);
+            }
+        }
+        esp_http_client_cleanup(h);scrub(bearer,sizeof bearer);
+    }
+done:
+    const cJSON *arr=cJSON_GetObjectItemCaseSensitive(root,"messages");
+    const char *q=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(arr,1),"content"));
+    if(q)scrub((void*)q,strlen(q));
+    cJSON_Delete(root);
+    if(body){scrub(body,strlen(body));cJSON_free(body);}
+    if(r){scrub(r,sizeof(*r));free(r);}
+    printf("PATO CHAT HTTP %d\n",status);return status;
+}
