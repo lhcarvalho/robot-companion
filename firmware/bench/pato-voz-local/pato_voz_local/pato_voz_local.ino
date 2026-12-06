@@ -22,6 +22,7 @@ static const uint8_t codec_config[][2]={
 class PatoSpeechOut final : public Print {
 public:
     uint32_t inputHz=22050,frames=0,epoch=0,firstMs=0;
+    unsigned gainPercent=141;
     bool failed=false;
     void reset() { phase=used=frames=0; loByte=0; half=false; failed=false; firstMs=0; epoch=millis(); }
     bool flushPcm() {
@@ -38,7 +39,9 @@ public:
         if(failed)return 0;
         for(size_t i=0;i<n;i++){
             if(!half){loByte=p[i];half=true;continue;}
-            const int16_t value=(int16_t)(loByte|((uint16_t)p[i]<<8));half=false;
+            const int16_t raw=(int16_t)(loByte|((uint16_t)p[i]<<8));half=false;
+            const int32_t amplified=(int32_t)raw*gainPercent/100;
+            const int16_t value=(int16_t)constrain(amplified,-30000,30000);
             phase+=outputHz;
             while(phase>=inputHz){
                 phase-=inputHz;
@@ -58,6 +61,19 @@ private:
 static PatoSpeechOut sink;
 static ESpeak voice(sink);
 static bool ready=false;
+static bool profile(unsigned n) {
+    const char *names[]={"pt-br","pt-br+f2","pt-br+m2"};
+    if(n>=3||!voice.setVoice(names[n])){
+        Serial.println("PATO LOCAL TTS VOICE FAILED");
+        return false;
+    }
+    voice.setRate(n==1?145:150);
+    voice.setVolume(90);
+    voice.setPitch(n==1?62:n==2?43:53);
+    voice.setPitchRange(n==1?64:50);
+    Serial.printf("PATO LOCAL TTS PROFILE %u GAIN %u\n",n,sink.gainPercent);
+    return true;
+}
 static char line[192];
 static size_t used=0;
 static bool overflow=false;
@@ -92,15 +108,14 @@ void setup() {
     voice.add("/mem/data/pt_dict",espeak_ng_data_pt_dict,espeak_ng_data_pt_dict_len);
     voice.add("/mem/data/lang/pt-BR",espeak_ng_data_lang_roa_pt_BR,espeak_ng_data_lang_roa_pt_BR_len);
     voice.add("/mem/data/lang/pt",espeak_ng_data_lang_roa_pt,espeak_ng_data_lang_roa_pt_len);
-    if(!voice.begin(40)|| !voice.setVoice("pt-br")){
+    voice.add("/mem/data/voices/!v/f2",espeak_ng_data_voices__v_f2,espeak_ng_data_voices__v_f2_len);
+    voice.add("/mem/data/voices/!v/m2",espeak_ng_data_voices__v_m2,espeak_ng_data_voices__v_m2_len);
+    if(!voice.begin(40)||!profile(0)){
         Serial.println("PATO LOCAL TTS ERROR VOICE");return;
     }
     sink.inputHz=voice.audioInfo().sample_rate;
     if(sink.inputHz<8000||sink.inputHz>48000){Serial.println("PATO LOCAL TTS ERROR RATE");return;}
     voice.setFlags(espeakCHARS_UTF8);
-    voice.setRate(150);
-    voice.setVolume(90);
-    voice.setPitch(53);
     ready=true;
     Serial.printf("PATO LOCAL TTS READY PT-BR %lu\n",(unsigned long)sink.inputHz);
 }
@@ -111,7 +126,8 @@ void loop() {
         if(c=='\n'){
             line[used]=0;
             if(!overflow){
-                if(!strcmp(line,"p"))speak("Olá! Eu sou o Pato. Minha voz está sendo gerada aqui.");
+                if(used==1 && line[0]>='0' && line[0]<='2')profile((unsigned)(line[0]-'0'));
+                else if(!strcmp(line,"p"))speak("Olá! Eu sou o Pato. Minha voz está sendo gerada aqui.");
                 else if(used>2 && line[0]=='f' && line[1]==' ')speak(line+2);
             }
             memset(line,0,sizeof line);used=0;overflow=false;
