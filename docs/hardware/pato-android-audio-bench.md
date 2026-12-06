@@ -20,3 +20,11 @@ O proprietário desconectou o gravador e confirmou que os olhos voltaram na tela
 ## Verificação oficial pelo notebook
 
 Espressif esptool v5.3.1, conexão USB COM5, confirmou ESP32-P4 rev. 3.2, Secure Boot e Flash Encryption desativados e SPI_BOOT_CRYPT_CNT = 0. Isso contradiz a indicação do aplicativo Android. A leitura oficial da tabela em `0x8000` validou MD5 e confirmou `app0` em `0x10000`, tamanho `0x640000`. Backup local de 512 KiB do início de `app0` contém imagem íntegra (checksum e hash validados pelo esptool), SHA-256 `f04fb56cdf24224ca01a38f26677db929046af34743253c06f6cbffb1bc8d7d2`. Nenhum dado de NVS ou firmware completo foi publicado. Sem gravação na placa até o momento. Preferir a ferramenta oficial para escrever o teste.
+
+## Teste de áudio gravado pelo Windows
+
+2026-12-06 16:33 UTC: o proprietário escolheu gravar pelo notebook. Compilado localmente o exemplo `examples/Arduino/i2s` extraído da Waveshare, com a variante Nano e Arduino ESP32 3.3.11. A tabela de partições do build bateu byte a byte com a leitura oficial da placa na extensão da tabela gerada. O esptool gravou apenas a aplicação em `0x10000`, verificou o hash e reiniciou. O backup verificado dos olhos não foi modificado. Esta compilação Windows substitui a imagem de áudio compilada na nuvem para fins de rastreabilidade.
+
+- SHA-256 do aplicativo Windows gravado: `603e4c57ab19289c573985fc973e8ad13fcb3cc9472aeeb4ab3de55e23134fb9` (396464 bytes).
+- SHA-256 das fontes no notebook: `i2s.ino` = `f7fa04795d98d8878fd0d6db9c11f49e25227e4701ba78941948c18b9df352ca`; `ES8311.h` = `41f4944d53967b4e3ba0083cac70c2a553c0e4aa4b89a98ff4e550a12082eb68`; `ES8311.cpp` = `afce43e0366979ec274b8c4b7152d3404c84d2772caca3c625c78dd0490d654d`. [Exemplo oficial](https://github.com/waveshareteam/ESP32-P4-NANO-WIFI6-DB/tree/8f056ea26513eb1ffa868f190d5f17fd4251665f/examples/Arduino/i2s).
+- Serial confirmou `ES8311 ready`, 48 kHz mono de 16 bits e picos de entrada 289, 299 e 333. Só os níveis foram lidos, não o áudio. Reprodução audível ainda não confirmada pelo proprietário. Tela e toque não integram o loopback; os olhos não foram restaurados nesta etapa.
