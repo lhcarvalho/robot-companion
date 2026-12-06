@@ -1,1 +1,5 @@
-idf_component_register(SRCS "wifi_scan.c" INCLUDE_DIRS "." REQUIRES esp_event esp_netif esp_wifi nvs_flash)
+if(PATO_JOIN)
+  idf_component_register(SRCS "wifi_join.c" INCLUDE_DIRS "." REQUIRES esp_event esp_netif esp_wifi nvs_flash esp_driver_uart esp_timer lwip)
+else()
+  idf_component_register(SRCS "wifi_scan.c" INCLUDE_DIRS "." REQUIRES esp_event esp_netif esp_wifi nvs_flash)
+endif()
