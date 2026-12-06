@@ -1,6 +1,6 @@
 # Banco de Wi-Fi do Pato (ESP32-P4 Nano + ESP32-C5)
 
-Esta imagem de teste é separada dos programas de olhos e voz. Ela só escuta anúncios Wi-Fi e registra a quantidade de redes encontradas, sem identificar as redes, conectar ou armazenar senhas.
+Esta imagem de teste é separada dos programas de olhos e voz. Ela compara uma varredura passiva e outra ativa e registra a quantidade de redes encontradas, sem mostrar os nomes, conectar ou armazenar senhas.
 
 ## Resultado de bancada, 2026-12-06
 
@@ -9,4 +9,7 @@ Esta imagem de teste é separada dos programas de olhos e voz. Ela só escuta an
 - A execução registrou `Guru Meditation Error: Core 0 panic'ed (Illegal instruction)` antes de produzir qualquer resultado de varredura. Isso não valida nem descarta a operação do rádio. O aplicativo de voz anterior foi restaurado e a gravação verificada.
 - Reteste: compilar com ESP-IDF 5.5.5 para aproximar a base do SDK Arduino instalado. Conservar o ELF do teste para permitir decodificar um eventual erro de inicialização.
 
-A sequência de aceitação é: varredura passiva, conexão com IP, HTTPS e então uma chamada de texto pelo OpenRouter. Nenhuma credencial deve entrar no código, nos logs ou no repositório.
+- O primeiro teste 5.5.5 (`0307a5b`) também falhou ao iniciar. O ajuste para cache L2 256 KB/linhas de 128 B, PSRAM 200 MHz e revisão mínima v3.1 (`5f3228f`) permitiu iniciar a aplicação, acessar o C5 por SDIO e completar uma varredura passiva, que retornou zero redes. Nesse mesmo boot o driver não conseguiu consultar o MAC do rádio. A segunda e terceira varreduras não produziram resultado dentro da janela observada. O programa anterior de voz foi restaurado e a gravação verificada.
+- Próxima validação: ponto de acesso 2,4 GHz próximo, com varreduras passiva e ativa e tempos explícitos. Sem associar, sem dados privados e sem trocar o firmware do C5.
+
+A sequência de aceitação é: detectar redes, conexão com IP, HTTPS e então uma chamada de texto pelo OpenRouter. Nenhuma credencial deve entrar no código, nos logs ou no repositório.
