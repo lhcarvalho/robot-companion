@@ -14,6 +14,8 @@
 #include "nvs.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
 
 enum { RATE_HZ = 48000, MAX_SECONDS = 32 };
 static uint8_t *pcm;
@@ -81,6 +83,52 @@ static bool set_local_voice(bool enabled)
 }
 
 extern int pato_chat_reply(const char *text, char *reply, size_t cap);
+extern int pato_chat_stream(const char *,char *,size_t,bool (*)(void *,const char *,size_t),void *);
+static bool speak_piece(const char *text,unsigned ab);
+typedef struct { char text[384]; bool end,local; } sentence_job;
+static QueueHandle_t voice_jobs;
+static SemaphoreHandle_t voice_done;
+static bool skip_whole_reply;
+static bool output_started;
+static void voice_worker(void *unused) {
+    (void)unused;
+    for(;;){
+        sentence_job job;
+        if(xQueueReceive(voice_jobs,&job,portMAX_DELAY)!=pdTRUE)continue;
+        if(job.end){xSemaphoreGive(voice_done);continue;}
+        output_started=true;
+        (void)speak_piece(job.text,job.local?3:0);
+        volatile char *p=job.text;
+        for(size_t i=0;i<sizeof job.text;i++)p[i]=0;
+    }
+}
+static bool voice_worker_ready(void) {
+    if(voice_jobs)return true;
+    voice_jobs=xQueueCreate(3,sizeof(sentence_job));
+    voice_done=xSemaphoreCreateBinary();
+    if(voice_jobs&&voice_done&&xTaskCreate(voice_worker,"pato_voice",6144,NULL,3,NULL)==pdPASS)return true;
+    if(voice_jobs)vQueueDelete(voice_jobs);
+    if(voice_done)vSemaphoreDelete(voice_done);
+    voice_jobs=NULL;voice_done=NULL;
+    return false;
+}
+static bool queue_sentence(void *ctx,const char *text,size_t len) {
+    if(len>=sizeof ((sentence_job*)0)->text)return false;
+    sentence_job j={.local=*(const bool*)ctx};
+    size_t n=0;
+    for(size_t i=0;i<len;){
+        unsigned char c=(unsigned char)text[i++];
+        // Drop astral code points (including most emoji), preserve accented PT-BR.
+        if(c>=0xF0){while(i<len&&((unsigned char)text[i]&0xC0)==0x80)++i;continue;}
+        if(c=='*'||c=='#'||c=='`'||c=='_')continue;
+        j.text[n++]=(c=='\n'||c=='\r')?' ':c;
+    }
+    if(!n)return true;
+    const bool ok=xQueueSend(voice_jobs,&j,0)==pdTRUE;
+    volatile char *p=j.text;
+    for(size_t i=0;i<sizeof j.text;i++)p[i]=0;
+    return ok;
+}
 int pato_diag_chat_reply(const char *text, char *reply, size_t cap)
 {
     run_ab=cap>=sizeof reference_phrase?pato_test_mode(text):0;
@@ -92,7 +140,20 @@ int pato_diag_chat_reply(const char *text, char *reply, size_t cap)
                  saved?"":" Só até reiniciar.");
         return 200;
     }
-    if (!run_ab) return pato_chat_reply(text,reply,cap);
+    skip_whole_reply=false;
+    if (!run_ab) {
+        if(!voice_worker_ready())return pato_chat_reply(text,reply,cap);
+        const bool local=local_voice_selected();
+        output_started=false;
+        const int status=pato_chat_stream(text,reply,cap,queue_sentence,(void *)&local);
+        sentence_job end={.end=true};
+        xQueueSend(voice_jobs,&end,portMAX_DELAY);
+        xSemaphoreTake(voice_done,portMAX_DELAY);
+        skip_whole_reply=status==200&&output_started;
+        if(status!=200&&!output_started)
+            (void)speak_piece("Desculpa, pode repetir?",3);
+        return status;
+    }
     memcpy(reply,reference_phrase,sizeof reference_phrase);
     puts("PATO LOCAL TTS AB READY");
     return 200;
@@ -161,12 +222,17 @@ esp_err_t pato_defer_amp(gpio_num_t pin, uint32_t level)
    throughout the call and for 500 ms afterward. */
 bool pato_tts_speak(const char *text)
 {
-    if (!text || !*text || pcm) return false;
+    if(skip_whole_reply){skip_whole_reply=false;return true;}
     const unsigned ab=run_ab;
     run_ab=false;
+    return speak_piece(text,ab);
+}
+static bool speak_piece(const char *text,unsigned ab)
+{
+    if (!text || !*text || pcm) return false;
     const int64_t started = esp_timer_get_time();
     if((ab==0 && !local_voice_selected()) || ab==4 || ab==5 || ab==6 || ab==7) {
-        const int cloud=!ab?pato_preferred_cloud_speak(text,started,pato_cloud_speak):
+        const int cloud=!ab?pato_cloud_speak(text,started,PATO_VOICE_KOKORO|PATO_VOICE_LIVE_FLAG):
                              pato_cloud_speak(text,started,ab);
         if(cloud!=0) return cloud>0;
     }
