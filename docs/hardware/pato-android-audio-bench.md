@@ -30,3 +30,7 @@ Espressif esptool v5.3.1, conexão USB COM5, confirmou ESP32-P4 rev. 3.2, Secure
 - Serial confirmou `ES8311 ready`, 48 kHz mono de 16 bits e picos de entrada 289, 299 e 333. Só os níveis foram lidos, não o áudio. Reprodução audível ainda não confirmada pelo proprietário. Tela e toque não integram o loopback; os olhos não foram restaurados nesta etapa.
 
 Luiz confirmou que ouviu a própria voz no alto-falante após notar chiado baixo. Loopback audível confirmado, qualidade ruim na bancada. Não foi gravado outro programa. Próximo teste sugerido: reprodução de uma frase de referência sem realimentação do microfone, para avaliar primeiro a saída.
+
+## Primeira frase do Pato
+
+2026-12-06 16:38 UTC: versão de [reprodução local](../../firmware/bench/pato-nano/pato_frase_teste/README.md) gravada em `app0`, hash verificado. Arquivo de aplicação SHA-256 `6ec1873541157307122f312e08a0d5c4ebfc0cf452cbd35082242f8c1e428316`; WAV sintetizado localmente com Microsoft Maria Desktop pt-BR, 48 kHz e 143145 amostras, SHA-256 `e7b79b4c5676a48c601732f16adfbec152a7e9910486e8c0b7b5a0ad350139b4`. Limite de pico PCM 14000. O log `PATO FRASE OK 286290 bytes` confirmou a escrita digital; Luiz ouviu a frase e a descreveu como baixa. O teste não lê o microfone nem usa rede. Antes de gravar a imagem maior foi preservada, no notebook, a cauda do aplicativo original de `0x90000` a `0xC0000` exclusivo (SHA-256 `5b11c797bf0bcf119479cf247e29de03051962c2bd96606713e8ece072a413ad`), além do backup original de 512 KiB. Não houve restauração dos olhos nesta etapa.
