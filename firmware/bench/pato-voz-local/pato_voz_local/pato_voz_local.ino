@@ -19,10 +19,18 @@ static const uint8_t codec_config[][2]={
     {0x15,0x40},{0x37,0x08},{0x45,0x00},{0x32,0xB0},
 };
 
+static constexpr int32_t scalePcm(int16_t raw, unsigned gain) {
+    const int32_t scaled = int32_t(raw) * int32_t(gain) / 100;
+    return scaled < -30000 ? -30000 : (scaled > 30000 ? 30000 : scaled);
+}
+static_assert(scalePcm(-1000,100)==-1000 && scalePcm(0,100)==0 && scalePcm(1000,100)==1000, "PCM unity gain");
+static_assert(scalePcm(-1000,141)==-1410 && scalePcm(0,141)==0 && scalePcm(1000,141)==1410, "PCM boosted gain");
+static_assert(scalePcm(-32768,160)==-30000 && scalePcm(32767,160)==30000, "Symmetric PCM ceiling");
+
 class PatoSpeechOut final : public Print {
 public:
     uint32_t inputHz=22050,frames=0,epoch=0,firstMs=0;
-    unsigned gainPercent=141;
+    unsigned gainPercent=100;
     bool failed=false;
     void reset() { phase=used=frames=0; loByte=0; half=false; failed=false; firstMs=0; epoch=millis(); }
     bool flushPcm() {
@@ -40,8 +48,7 @@ public:
         for(size_t i=0;i<n;i++){
             if(!half){loByte=p[i];half=true;continue;}
             const int16_t raw=(int16_t)(loByte|((uint16_t)p[i]<<8));half=false;
-            const int32_t amplified=(int32_t)raw*gainPercent/100;
-            const int16_t value=(int16_t)constrain(amplified,-30000,30000);
+            const int16_t value=(int16_t)scalePcm(raw,gainPercent);
             phase+=outputHz;
             while(phase>=inputHz){
                 phase-=inputHz;
