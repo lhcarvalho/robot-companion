@@ -28,8 +28,8 @@ jobs:
           . /opt/esp/idf/export.sh
           cd firmware/bench/pato-wake-pt
           idf.py app
-          grep -q '^CONFIG_SR_MN_EN_MULTINET7_QUANT=y' sdkconfig
-          grep -aq 'mn7_en' build/srmodels/srmodels.bin
+          grep -q '^CONFIG_SR_WN_WN10_PT_OLAESP=y' sdkconfig
+          grep -aq 'wn10_pt_olaesp' build/srmodels/srmodels.bin
           test -s build/pato_wake_pt.bin
           sha256sum build/pato_wake_pt.bin build/srmodels/srmodels.bin
       - uses: actions/upload-artifact@v4
