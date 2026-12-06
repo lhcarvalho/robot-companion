@@ -27,3 +27,8 @@ O custo LLM somou US$ 0.00003265 antes, US$ 0.00003513 no controle e US$ 0.00011
 ## Pendências para validar na Nano
 
 Medir cinco pares antes/depois num áudio externo, marcando o último som do usuário e o primeiro som de cada resposta do robô, e comparar com os logs seriais do candidato. **Os números desta tabela não são t_to_speech nem demonstram a meta acústica.** TTFT real da versão anterior não é reconstruível do HTTP não streaming. O fallback Luna não entrou nas cinco chamadas medidas; uma chamada isolada com as mesmas regras de retenção zero retornou HTTP 200, texto e [DONE]. O código permite iniciar a segunda requisição enquanto o áudio já baixado da primeira frase ainda é reproduzido; a segunda frase só entra no I2S quando a primeira termina. Sem validação acústica, ainda não há garantia de transição sem intervalo. Não foi feito aquecimento TLS durante VAD. A versão atual Mistral/Fish permanece na placa até capturar a linha de base acústica. Teste unitário do parser SSE passou e a imagem candidata compilou e coube na partição.
+
+
+## Decisão de integração
+
+Depois dos ensaios de rede, Luiz escolheu **Luna como principal e Kokoro pf_dora como voz**. Gemma passa a reserva do texto; eSpeak continua como reserva de voz. [Comparação com a mesma voz](luna-vs-gemma.md). A revisão para a placa trata períodos transitórios sem bytes no SSE, faz uma nova tentativa de transcrição em falha de transporte e registra o modelo efetivamente servido. A pedido de Luiz não será exigida nova gravação ou cronômetro: o critério de aceitação agora é um turno completo na Nano, do microfone à reprodução, com confirmação de Luna e Kokoro no log. A tabela acústica preserva a linha de base; não deve ser preenchida com números internos ou com respostas interrompidas.
