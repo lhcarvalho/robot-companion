@@ -60,3 +60,5 @@ A imagem da correção passou nos testes automatizados, foi gravada na Nano e in
 Após nova falha presencial, um teste de API com fala inteiramente sintética reproduziu HTTP 404 no modelo anterior: não havia rota compatível com retenção zero. O mesmo teste com `openai/whisper-large-v3-turbo` retornou HTTP 200 com transcrição não vazia. A troca de modelo mantém `zdr` e `data_collection: deny`, sem alteração na configuração de privacidade da conta. O resultado da troca na Nano ainda precisa de novo teste presencial.
 
 A versão com a rota Whisper foi compilada, gravada apenas na partição do aplicativo e verificada. Na Nano houve inicialização de «Olá, ESP», olhos e toque, seguida de conexão ao Wi-Fi. O reconhecimento real na tela, incluindo a correção do espelhamento, está pendente de novo teste presencial.
+
+Luiz confirmou no teste presencial com a nova rota que o texto ficou certo na tela. Caso curto aprovado de ponta a ponta: ativação, envio pela Nano e exibição legível. Fala contínua sem esperar o indicativo verde, turno sem fala e paginação longa são casos separados ainda não verificados na placa.
