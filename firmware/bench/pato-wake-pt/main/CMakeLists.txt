@@ -1,4 +1,4 @@
-idf_component_register(SRCS "pato_wake.c" INCLUDE_DIRS "." REQUIRES esp_driver_i2s esp_driver_i2c esp_driver_gpio esp_timer esp-sr)
+idf_component_register(SRCS "pato_wake.c" INCLUDE_DIRS "." REQUIRES esp_driver_i2s esp_driver_i2c esp_driver_gpio esp_driver_spi esp_timer esp-sr)
 idf_component_get_property(SR_DIR espressif__esp-sr COMPONENT_DIR)
 idf_build_get_property(BUILD_PATH BUILD_DIR)
 idf_build_get_property(SDKCONF SDKCONFIG)
