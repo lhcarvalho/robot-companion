@@ -21,6 +21,7 @@
 #include "freertos/task.h"
 #include "model_path.h"
 #include "listen_logic.h"
+#include "pato_eyes.h"
 
 #define AMP_GPIO GPIO_NUM_53
 #define PCM_RATE 48000
@@ -130,6 +131,115 @@ static esp_err_t lcd_color(uint16_t rgb565) {
     for(int row=0;row<320;row++) TRY(lcd_bytes(true,lcd_line,sizeof lcd_line));
     return ESP_OK;
 }
+static atomic_bool eyes_listening;
+static uint16_t last_eye[2][PATO_EYE_H][PATO_EYE_W];
+static uint16_t composed_eye[PATO_EYE_W];
+static uint8_t eye_tx[PATO_EYE_W*2] __attribute__((aligned(4)));
+static esp_err_t lcd_window(int x0,int y0,int x1,int y1) {
+    const uint8_t x[]={x0>>8,x0,x1>>8,x1};
+    const uint8_t y[]={y0>>8,y0,y1>>8,y1};
+    TRY(lcd_cmd(0x2a,x,sizeof x));
+    TRY(lcd_cmd(0x2b,y,sizeof y));
+    return lcd_cmd(0x2c,NULL,0);
+}
+static esp_err_t eyes_status(bool listening) {
+    const uint16_t ink=listening?eye_rgb(66,219,142):eye_rgb(52,104,165);
+    // A short colored dash stays visible without changing the character's eye color.
+    TRY(lcd_window(109,193,130,197));
+    for(int x=0;x<22;x++){
+        eye_tx[2*x]=(uint8_t)(ink>>8);
+        eye_tx[2*x+1]=(uint8_t)ink;
+    }
+    for(int y=0;y<5;y++) TRY(lcd_bytes(true,eye_tx,44));
+    return ESP_OK;
+}
+static esp_err_t eyes_draw(int attentive,int open,int gx,int gy) {
+    const int x0[2]={22,146}, y0=72;
+    for(int e=0;e<2;e++){
+        for(int y=0;y<PATO_EYE_H;y++){
+            uint16_t *previous=last_eye[e][y];
+            int first=PATO_EYE_W,last=-1;
+            for(int x=0;x<PATO_EYE_W;x++){
+                const uint16_t color=pato_eye_pixel(x-36,y-52,attentive,open,gx,gy);
+                composed_eye[x]=color;
+                if(color!=previous[x]){
+                    if(x<first)first=x;
+                    last=x;
+                }
+            }
+            if(last<0)continue;
+            int n=0;
+            for(int x=first;x<=last;x++){
+                const uint16_t color=composed_eye[x];
+                eye_tx[n++]=(uint8_t)(color>>8);
+                eye_tx[n++]=(uint8_t)color;
+            }
+            TRY(lcd_window(x0[e]+first,y0+y,x0[e]+last,y0+y));
+            TRY(lcd_bytes(true,eye_tx,n));
+            for(int x=first;x<=last;x++) previous[x]=composed_eye[x];
+        }
+    }
+    return ESP_OK;
+}
+static int ease_to(int pos,int target) {
+    const int d=target-pos;
+    const int step=d/3;
+    return pos+(step?step:(d>0?1:d<0?-1:0));
+}
+static int smoothstep(int elapsed,int duration) {
+    if(elapsed<=0)return 0;
+    if(elapsed>=duration)return 256;
+    const int q=elapsed*256/duration;
+    return q*q*(768-2*q)/65536;
+}
+static uint32_t eyes_rng(uint32_t *state) {
+    *state=*state*1664525u+1013904223u;
+    return *state;
+}
+static void eyes_task(void *unused) {
+    TickType_t tick=xTaskGetTickCount();
+    int64_t now=esp_timer_get_time()/1000;
+    int64_t move_at=now+800, blink_at=now+2400;
+    int gx=0,gy=0,target_x=0,target_y=0, attentive=0;
+    bool last_mode=false;
+    uint32_t seed=0x0b1a3d11u;
+    if(eyes_status(false)!=ESP_OK){puts("PATO EYES ERROR INDICATOR");vTaskDelete(NULL);return;}
+    for(;;){
+        now=esp_timer_get_time()/1000;
+        const bool active=atomic_load(&eyes_listening);
+        if(active!=last_mode){
+            if(eyes_status(active)!=ESP_OK){puts("PATO EYES ERROR INDICATOR");vTaskDelete(NULL);return;}
+            last_mode=active;
+            target_x=0;target_y=0;
+            move_at=now+500;
+            if(blink_at>now && blink_at-now<400)blink_at=now+550;
+            puts(active?"PATO EYES LISTENING":"PATO EYES REST");
+        }
+        if(now>=move_at){
+            const uint32_t r=eyes_rng(&seed);
+            const int range=active?2:4;
+            target_x=((int)(r%(2*range+1))-range)*256;
+            target_y=((int)((r>>12)%3)-1)*256;
+            move_at=now+900+(r>>16)%1700;
+        }
+        gx=ease_to(gx,target_x);
+        gy=ease_to(gy,target_y);
+        attentive=ease_to(attentive,active?256:0);
+        int open=256;
+        if(now>=blink_at){
+            const int dt=(int)(now-blink_at);
+            if(dt<75)open=256-smoothstep(dt,75);
+            else if(dt<95)open=0;
+            else if(dt<185)open=smoothstep(dt-95,90);
+            else blink_at=now+(active?3200:2500)+eyes_rng(&seed)%2400;
+        }
+        if(eyes_draw(attentive,open,gx/256,gy/256)!=ESP_OK){
+            puts("PATO EYES ERROR RENDER");vTaskDelete(NULL);return;
+        }
+        vTaskDelayUntil(&tick,pdMS_TO_TICKS(32));
+    }
+}
+
 static int16_t reduce(const int16_t *in) {
     for (int i=0;i<3;i++) {
         history[hist_pos]=in[i];
@@ -191,10 +301,13 @@ void app_main(void) {
     if(!pcm || !raw){puts("PATO WAKE ERROR ALLOC"); free(pcm); free(raw); return;}
     if(audio_start()!=ESP_OK){free(pcm);free(raw);return;}
     vTaskDelay(pdMS_TO_TICKS(180));
-    if(lcd_start()!=ESP_OK || lcd_color(0x001f)!=ESP_OK){
+    if(lcd_start()!=ESP_OK || lcd_color(0x0000)!=ESP_OK){
         puts("PATO WAKE ERROR LCD");return;
     }
-    puts("PATO WAKE DISPLAY BLUE");
+    if(xTaskCreatePinnedToCore(eyes_task,"pato_eyes",6144,NULL,3,NULL,1)!=pdPASS){
+        puts("PATO WAKE ERROR EYES_TASK");return;
+    }
+    puts("PATO EYES ANIMATION STARTED");
     listener=xTaskGetCurrentTaskHandle();
     int threshold=afe->set_wakenet_threshold(afe_state,1,0.56f);
     if(xTaskCreate(inspect_audio,"pato_afe_fetch",6144,NULL,6,NULL)!=pdPASS){
@@ -226,7 +339,7 @@ void app_main(void) {
                                              atomic_load(&latest_vad));
         if(e==LISTEN_WAKE){
             printf("PATO WAKE DETECTED %d\n",++count);
-            if(lcd_color(0x07e0)==ESP_OK) puts("PATO WAKE DISPLAY GREEN");
+            atomic_store(&eyes_listening,true);
             puts("PATO WAKE LISTEN START");
             fflush(stdout);
         }else if(e==LISTEN_SPEECH){
@@ -235,7 +348,7 @@ void app_main(void) {
         }else if(e>=LISTEN_END_PAUSE){
             const char *reason=e==LISTEN_END_PAUSE?"pause":e==LISTEN_END_NO_SPEECH?"no_speech":"limit";
             printf("PATO WAKE LISTEN END %s %u\n",reason,(unsigned)(ms-listen.opened_ms));
-            if(lcd_color(0x001f)==ESP_OK) puts("PATO WAKE DISPLAY BLUE");
+            atomic_store(&eyes_listening,false);
             wake_allowed_after=esp_timer_get_time()+400000;
             fflush(stdout);
         }
