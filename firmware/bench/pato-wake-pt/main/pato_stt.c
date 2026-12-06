@@ -162,13 +162,11 @@ int pato_chat_reply(const char *question,char *out,size_t cap) {
     char *body=NULL;
     if(!r||!root)goto done;
     cJSON *provider=cJSON_AddObjectToObject(root,"provider");
-    cJSON *reasoning=cJSON_AddObjectToObject(root,"reasoning");
     cJSON *messages=cJSON_AddArrayToObject(root,"messages");
-    if(!provider||!reasoning||!messages ||
-       !cJSON_AddStringToObject(root,"model","~deepseek/deepseek-flash-latest")||
+    if(!provider||!messages ||
+       !cJSON_AddStringToObject(root,"model","mistralai/mistral-small-24b-instruct-2501")||
        !cJSON_AddStringToObject(provider,"data_collection","deny")||
        !cJSON_AddBoolToObject(provider,"zdr",true)||
-       !cJSON_AddBoolToObject(reasoning,"enabled",false)||
        !cJSON_AddNumberToObject(root,"max_tokens",128)||
        !cJSON_AddBoolToObject(root,"stream",false))goto done;
     const char *roles[]={"system","user"};
