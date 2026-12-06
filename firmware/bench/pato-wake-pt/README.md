@@ -12,3 +12,10 @@ Protocolo: dizer «Olá, ESP» três vezes a cerca de 30 cm, com ao menos dois s
 - `df10998`: 0 ativações durante as tentativas do usuário; picos de entrada presentes.
 - `fb038ab`: troca para o processamento de áudio AFE do ESP-SR. A serial confirmou inicialização do modelo e execução do autoteste de dois bipes, mas o usuário não ouviu o som mesmo após RESET. Não houve evento de reconhecimento na janela observada.
 - `4b82020`: substitui o bip por uma indicação na tela, deixando o amplificador desativado. Azul significa escuta; verde por cerca de um segundo significa reconhecimento. Aplicação validada e gravada com backup cobrindo a área afetada. A serial confirmou inicialização e envio do azul à tela; o usuário confirmou que a tela ficou verde ao testar. A serial registrou uma ativação (`PATO WAKE DETECTED 1`), mudança para verde e retorno ao azul. O teste visual ficou instalado na placa. Repetibilidade, falsos disparos e reprodução de áudio ainda não foram validados nesta revisão.
+
+
+## Janela de escuta guiada pela tela
+
+Após «Olá, ESP», o verde indica que a janela de escuta está aberta. A pergunta pode começar sem esperar uma saudação. A detecção de fala local (WebRTC VAD no ESP-SR) encerra a janela após uma pausa: 160 ms de silêncio interno ao detector mais 640 ms da máquina de estados, antes de desenhar o azul. O início não deve encerrar pela pausa da própria palavra de ativação; há uma margem inicial de 220 ms. Sem fala nova, a janela dura no máximo 5 s; limite absoluto 15 s.
+
+O build `70e61f8` passou nos testes automatizados de pausa, retomada, entrada sem fala, limite e transbordo do relógio. Foi gravado e o modo azul/escuta iniciou na placa. Validação acústica da nova dinâmica pendente. Não salva nem transmite áudio e não dá resposta falada.
