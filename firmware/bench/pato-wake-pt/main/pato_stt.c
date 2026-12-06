@@ -219,3 +219,171 @@ done:
     if(r){scrub(r,sizeof(*r));free(r);}
     printf("PATO CHAT HTTP %d\n",status);return status;
 }
+
+
+#include "pato_sse.h"
+#define PATO_GEMMA "google/gemma-4-26b-a4b-it"
+#define PATO_LUNA "openai/gpt-6-luna"
+typedef bool (*pato_sentence_fn)(void *,const char *,size_t);
+typedef struct {
+    pato_sse framing;
+    char *out;
+    size_t cap,n,sent;
+    int64_t start,ttft,first;
+    double cost;
+    bool done,upstream_error,have_cost,have_finish,truncated;
+    pato_sentence_fn emit;
+    void *ctx;
+} pato_llm_stream;
+typedef struct { char user[384],answer[384]; } pato_history_pair;
+static pato_history_pair history[4];
+static unsigned history_count;
+static esp_http_client_handle_t llm_conn;
+static bool llm_emit(pato_llm_stream *s,size_t upto) {
+    const char *p=s->out+s->sent;
+    size_t n=upto-s->sent;
+    while(n&&(*p==' '||*p=='\n'||*p=='\t'||*p=='\r')){++p;--n;}
+    if(n&&!s->emit(s->ctx,p,n))return false;
+    s->sent=upto;
+    if(n&&!s->first)s->first=esp_timer_get_time();
+    return true;
+}
+static bool llm_event(void *opaque,const char *data) {
+    pato_llm_stream *s=opaque;
+    if(!strcmp(data,"[DONE]")){s->done=true;return true;}
+    if(s->done)return true;
+    cJSON *j=cJSON_Parse(data);
+    if(!j)return false;
+    if(cJSON_GetObjectItemCaseSensitive(j,"error")){
+        s->upstream_error=true;cJSON_Delete(j);return false;
+    }
+    const cJSON *usage=cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(j,"usage"),"cost");
+    if(cJSON_IsNumber(usage)){s->cost=usage->valuedouble;s->have_cost=true;}
+    const cJSON *choice=cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(j,"choices"),0);
+    if(cJSON_IsString(cJSON_GetObjectItemCaseSensitive(choice,"finish_reason")))s->have_finish=true;
+    const char *t=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(choice,"delta"),"content"));
+    bool ok=true;
+    if(t&&*t){
+        if(!s->ttft)s->ttft=esp_timer_get_time();
+        size_t n=strlen(t);
+        if(n>=s->cap-s->n)s->truncated=true;
+        if(!s->truncated) {memcpy(s->out+s->n,t,n+1);s->n+=n;}
+        if(!s->sent){
+            size_t boundary=pato_first_boundary(s->out,s->n);
+            if(boundary)ok=llm_emit(s,boundary);
+        }
+    }
+    cJSON_Delete(j);
+    return ok;
+}
+static bool llm_msg(cJSON *messages,const char *role,const char *content) {
+    cJSON *m=cJSON_CreateObject();
+    if(!m)return false;
+    if(!cJSON_AddItemToArray(messages,m)){cJSON_Delete(m);return false;}
+    return cJSON_AddStringToObject(m,"role",role)&&cJSON_AddStringToObject(m,"content",content);
+}
+static int llm_attempt(const char *question,pato_llm_stream *s,bool reasoning,bool luna_only) {
+    cJSON *root=cJSON_CreateObject();
+    int http=-4; bool drained=false;
+    char auth[168]={0},*body=NULL;
+    if(!root)goto done;
+    cJSON *p=cJSON_AddObjectToObject(root,"provider"),*messages=cJSON_AddArrayToObject(root,"messages");
+    if(!p||!messages||
+       !cJSON_AddStringToObject(root,"model",luna_only?PATO_LUNA:PATO_GEMMA)||
+       !cJSON_AddStringToObject(p,"sort","latency")||!cJSON_AddStringToObject(p,"data_collection","deny")||!cJSON_AddBoolToObject(p,"zdr",true)||
+       !cJSON_AddBoolToObject(root,"stream",true)||!cJSON_AddNumberToObject(root,"max_tokens",150)||
+       !cJSON_AddNumberToObject(root,"temperature",0.7))goto done;
+    if(!luna_only){
+        cJSON *m=cJSON_AddArrayToObject(root,"models");
+        cJSON *g=m?cJSON_CreateString(PATO_GEMMA):NULL,*l=m?cJSON_CreateString(PATO_LUNA):NULL;
+        if(!m||!g||!l){cJSON_Delete(g);cJSON_Delete(l);goto done;}
+        cJSON_AddItemToArray(m,g);cJSON_AddItemToArray(m,l);
+    }
+    cJSON *usage=cJSON_AddObjectToObject(root,"usage");
+    if(!usage||!cJSON_AddBoolToObject(usage,"include",true))goto done;
+    if(reasoning){
+        cJSON *r=cJSON_AddObjectToObject(root,"reasoning");
+        if(!r||!cJSON_AddBoolToObject(r,"enabled",false))goto done;
+    }
+    if(!llm_msg(messages,"system","Você é o Pato, um robô simpático. Fale em português do Brasil, em até duas frases curtas, sem Markdown ou emojis. Escreva números por extenso e admita quando não souber."))goto done;
+    for(unsigned i=0;i<history_count;i++)if(!llm_msg(messages,"user",history[i].user)||!llm_msg(messages,"assistant",history[i].answer))goto done;
+    if(!llm_msg(messages,"user",question))goto done;
+    body=cJSON_PrintUnformatted(root);
+    if(!body)goto done;
+    if(!llm_conn){
+        const esp_http_client_config_t cfg={.url="https://openrouter.ai/api/v1/chat/completions",
+          .method=HTTP_METHOD_POST,.crt_bundle_attach=esp_crt_bundle_attach,.keep_alive_enable=true,
+          .disable_auto_redirect=true,.timeout_ms=5000,.buffer_size=2048,.buffer_size_tx=4096};
+        llm_conn=esp_http_client_init(&cfg);
+    }
+    if(!llm_conn)goto done;
+    const int64_t attempt=esp_timer_get_time();
+    snprintf(auth,sizeof auth,"Bearer %s",api_key);
+    if(esp_http_client_set_header(llm_conn,"Authorization",auth)!=ESP_OK||
+       esp_http_client_set_header(llm_conn,"Content-Type","application/json")!=ESP_OK||
+       esp_http_client_set_header(llm_conn,"Accept","text/event-stream")!=ESP_OK||
+       esp_http_client_set_timeout_ms(llm_conn,5000)!=ESP_OK||
+       esp_http_client_open(llm_conn,(int)strlen(body))!=ESP_OK)goto done;
+    if(esp_http_client_write(llm_conn,body,(int)strlen(body))!=(int)strlen(body))goto done;
+    (void)esp_http_client_fetch_headers(llm_conn);
+    http=esp_http_client_get_status_code(llm_conn);
+    if(http!=200)goto done;
+    while(!esp_http_client_is_complete_data_received(llm_conn)){
+        char chunk[512];
+        int64_t remaining=5000-(esp_timer_get_time()-attempt)/1000;
+        if(!s->first&&remaining<=0){http=-6;goto done;}
+        if(!s->first)esp_http_client_set_timeout_ms(llm_conn,(int)remaining);
+        else esp_http_client_set_timeout_ms(llm_conn,5000);
+        int n=esp_http_client_read(llm_conn,chunk,sizeof chunk);
+        if(n<=0){
+            if(!esp_http_client_is_complete_data_received(llm_conn))http=-6;
+            break;
+        }
+        if(!pato_sse_feed(&s->framing,chunk,(size_t)n,llm_event,s)){http=-6;goto done;}
+    }
+    drained=esp_http_client_is_complete_data_received(llm_conn);
+    if(http==200&&(!s->done&&!s->have_finish))http=-6;
+    if(http==200&&(!s->n||s->upstream_error||s->truncated))http=-5;
+done:
+    if(llm_conn&&!drained){esp_http_client_cleanup(llm_conn);llm_conn=NULL;}
+    if(llm_conn)esp_http_client_delete_header(llm_conn,"Authorization");
+    scrub(auth,sizeof auth);
+    if(body){scrub(body,strlen(body));cJSON_free(body);}
+    if(root){
+        cJSON *a=cJSON_GetObjectItemCaseSensitive(root,"messages"),*m;
+        cJSON_ArrayForEach(m,a){
+            char *t=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(m,"content"));
+            if(t)scrub(t,strlen(t));
+        }
+        cJSON_Delete(root);
+    }
+    return http;
+}
+int pato_chat_stream(const char *question,char *out,size_t cap,pato_sentence_fn emit,void *ctx) {
+    if(!out||cap<2||!emit||!question||!*question)return -5;
+    out[0]=0;
+    if(!events||!(xEventGroupGetBits(events)&GOT_IP))return -3;
+    pato_llm_stream *s=heap_caps_calloc(1,sizeof *s,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    if(!s)return -4;
+    const int64_t start=esp_timer_get_time();
+    *s=(pato_llm_stream){.out=out,.cap=cap,.start=start,.emit=emit,.ctx=ctx};
+    int http=llm_attempt(question,s,true,false);
+    if(!s->sent&&(http==400||http==404||http==429||http>=500||http<0)){
+        *s=(pato_llm_stream){.out=out,.cap=cap,.start=start,.emit=emit,.ctx=ctx};
+        out[0]=0;
+        http=llm_attempt(question,s,http!=400,http!=400);
+    }
+    if(http==200&&s->n>s->sent&&!llm_emit(s,s->n))http=-6;
+    if(http==200&&strlen(question)<sizeof history[0].user&&s->n<sizeof history[0].answer){
+        if(history_count==4){memmove(history,history+1,3*sizeof history[0]);--history_count;}
+        scrub(&history[history_count],sizeof history[0]);
+        memcpy(history[history_count].user,question,strlen(question)+1);
+        memcpy(history[history_count].answer,out,s->n+1);
+        ++history_count;
+    }
+    printf("PATO LLM STREAM http=%d ttft_ms=%lld first_sentence_ms=%lld usage_cost=%.9f cost_present=%d\n",
+        http,(long long)(s->ttft?(s->ttft-start)/1000:-1),
+        (long long)(s->first?(s->first-start)/1000:-1),s->cost,s->have_cost);
+    scrub(s,sizeof *s);free(s);
+    return http;
+}
