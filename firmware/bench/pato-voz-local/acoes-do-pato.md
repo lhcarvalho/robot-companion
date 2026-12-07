@@ -1,0 +1,9 @@
+# Catálogo inicial de ações
+
+O modelo sugere uma ação estruturada; só o firmware valida e executa. Nesta bancada, a única ação é `mostrar_texto({texto: string})`. O comando precisa começar com um pedido direto (por exemplo, “Mostre Bom dia na tela” ou “Escreva na tela: Bom dia!”). Só esses turnos expõem a ferramenta, sem o histórico da conversa. A Nano aceita uma chamada completa à função conhecida, com um único campo, texto não vazio no alfabeto do protótipo e até 96 bytes. Chamadas desconhecidas, incompletas, múltiplas, fora desse contexto ou com argumentos fora do contrato não viram ação. A tela recebe só a mensagem, sem fala do Kokoro ou do eSpeak; perguntas comuns seguem no fluxo anterior com Luna e Kokoro em sequência. O log de validação não contém o conteúdo da mensagem.
+
+## Validação
+
+O Luna em streaming via OpenRouter retornou o nome e os argumentos esperados em dois pedidos sintéticos em PT-BR; dois pedidos sem ferramenta (pergunta comum e movimento) não produziram ação. Testes C da lista de verbos, do limite de texto e do parser SSE passaram. A imagem foi compilada para ESP32-P4 e cabe na partição de aplicativo. Na bancada, o objeto existente do módulo Wake redireciona apenas sua função de formatação para remover o cartão de conversa na ação de tela, preservando os outros formatos. A imagem anterior continua disponível para restauração. Não há código de movimento, reconhecimento de pessoas ou acesso livre aos parâmetros neste teste.
+
+Para ampliar: adicionar verbos e argumentos por ação, controle local de permissões e execução; se houver navegação, o controlador da base é responsável por conduzir e parar, e só uma confirmação de chegada libera a fala.
