@@ -7,3 +7,5 @@ Testes de host: limite, frases curtas, abreviatura, decimal, UTF-8 e rejeição 
 ## Bancada
 
 Imagem do app ESP32-P4 gravada e verificada. SHA-256: `e6e95e1573f284beffb7807da2d19c4154c0eaa40187c45c5041016c5a6461a6`. Nano reiniciado, Wi-Fi e configuração da Anthropic confirmados. Firmware anterior preservado para retorno. Aguardando o teste de voz para confirmar a reprodução completa no alto-falante.
+
+No teste por voz da sequência corrigida, Whisper e Opus 5.5 Fast retornaram sucesso. As duas chamadas Kokoro registraram HTTP 200 e `result=1` (385.200 e 274.800 bytes), sem fallback no log. O teste técnico da reprodução terminou sem erro; a impressão audível do usuário foi solicitada separadamente.
