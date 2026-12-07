@@ -4,7 +4,10 @@
 #include <stddef.h>
 #include <string.h>
 typedef bool (*pato_sse_event)(void *,const char *);
-typedef struct { char line[4096]; size_t used; bool failed; } pato_sse;
+#ifndef PATO_SSE_LINE_CAP
+#define PATO_SSE_LINE_CAP 4096
+#endif
+typedef struct { char line[PATO_SSE_LINE_CAP]; size_t used; bool failed; } pato_sse;
 static inline bool pato_sse_dispatch(pato_sse *s,pato_sse_event cb,void *ctx) {
     if(s->used&&s->line[s->used-1]=='\r') --s->used;
     s->line[s->used]=0;

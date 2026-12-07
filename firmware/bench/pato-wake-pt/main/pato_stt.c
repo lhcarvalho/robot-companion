@@ -222,7 +222,10 @@ done:
 }
 
 
+#define PATO_SSE_LINE_CAP 16384
 #include "pato_sse.h"
+#include "pato_drawing.h"
+#include "pato_drawing_tool.h"
 #include "pato_actions.h"
 #define PATO_GEMMA "google/gemma-4-26b-a4b-it"
 #define PATO_LUNA "openai/gpt-6-luna"
@@ -234,8 +237,8 @@ typedef struct {
     int64_t start,ttft,first;
     double cost;
     const char *resolved;
-    bool display_allowed,tool_seen,tool_finish,tool_invalid;
-    char tool_name[32],tool_arguments[768];
+    bool drawing,display_allowed,tool_seen,tool_finish,tool_invalid;
+    char tool_name[32],tool_arguments[8192];
     bool done,upstream_error,have_cost,have_finish,truncated;
     pato_sentence_fn emit;
     void *ctx;
@@ -276,6 +279,7 @@ static bool llm_event(void *opaque,const char *data) {
     const cJSON *calls=cJSON_GetObjectItemCaseSensitive(delta,"tool_calls");
     if(calls&&(!cJSON_IsArray(calls)||cJSON_GetArraySize(calls)>0)){
         s->tool_seen=true;
+        if(!s->ttft)s->ttft=esp_timer_get_time();
         const cJSON *entry=cJSON_GetArrayItem(calls,0);
         const cJSON *index=cJSON_GetObjectItemCaseSensitive(entry,"index");
         const cJSON *fn=cJSON_GetObjectItemCaseSensitive(entry,"function");
@@ -313,9 +317,9 @@ static int llm_attempt(const char *question,pato_llm_stream *s,bool reasoning,bo
     if(!p||!messages||
        !cJSON_AddStringToObject(root,"model",gemma_only?PATO_GEMMA:PATO_LUNA)||
        !cJSON_AddStringToObject(p,"sort","latency")||!cJSON_AddStringToObject(p,"data_collection","deny")||!cJSON_AddBoolToObject(p,"zdr",true)||
-       !cJSON_AddBoolToObject(root,"stream",true)||!cJSON_AddNumberToObject(root,"max_tokens",150)||
+       !cJSON_AddBoolToObject(root,"stream",true)||!cJSON_AddNumberToObject(root,"max_tokens",s->drawing?2200:150)||
        !cJSON_AddNumberToObject(root,"temperature",0.7))goto done;
-    if(!gemma_only){
+    if(!gemma_only&&!s->drawing){
         cJSON *m=cJSON_AddArrayToObject(root,"models");
         cJSON *g=m?cJSON_CreateString(PATO_GEMMA):NULL,*l=m?cJSON_CreateString(PATO_LUNA):NULL;
         if(!m||!g||!l){cJSON_Delete(g);cJSON_Delete(l);goto done;}
@@ -323,19 +327,21 @@ static int llm_attempt(const char *question,pato_llm_stream *s,bool reasoning,bo
     }
     cJSON *usage=cJSON_AddObjectToObject(root,"usage");
     if(!usage||!cJSON_AddBoolToObject(usage,"include",true))goto done;
-    if(s->display_allowed){
-        static const char schema[]="[{\"type\":\"function\",\"function\":{\"name\":\"mostrar_texto\",\"description\":\"Mostra somente a mensagem pedida explicitamente na tela do Pato. Preserve o texto da mensagem. Não fale nem execute qualquer outro comando.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"texto\":{\"type\":\"string\",\"maxLength\":96}},\"required\":[\"texto\"],\"additionalProperties\":false}}}]";
-        cJSON *tools=cJSON_Parse(schema);
+    if(s->drawing){
+        if(!cJSON_AddBoolToObject(p,"require_parameters",true))goto done;
+        cJSON *tools=cJSON_Parse(drawing_tool);
         if(!tools)goto done;
         if(!cJSON_AddItemToObject(root,"tools",tools)){cJSON_Delete(tools);goto done;}
-        if(!cJSON_AddStringToObject(root,"tool_choice","auto")||
-           !cJSON_AddBoolToObject(root,"parallel_tool_calls",false))goto done;
+        cJSON *choice=cJSON_AddObjectToObject(root,"tool_choice");
+        cJSON *fn=choice?cJSON_AddObjectToObject(choice,"function"):NULL;
+        if(!fn||!cJSON_AddStringToObject(choice,"type","function")||
+            !cJSON_AddStringToObject(fn,"name","mostrar_desenho"))goto done;
     }
     if(reasoning){
         cJSON *r=cJSON_AddObjectToObject(root,"reasoning");
         if(!r||!cJSON_AddBoolToObject(r,"enabled",false))goto done;
     }
-    if(!llm_msg(messages,"system","Você é o Pato, um robô simpático. Fale em português do Brasil, em até duas frases curtas, sem Markdown ou emojis. Escreva números por extenso e admita quando não souber."))goto done;
+    if(!llm_msg(messages,"system",s->drawing?drawing_prompt:"Você é o Pato, um robô simpático. Fale em português do Brasil, em até duas frases curtas, sem Markdown ou emojis. Escreva números por extenso e admita quando não souber."))goto done;
     for(unsigned i=0;!s->display_allowed&&i<history_count;i++)if(!llm_msg(messages,"user",history[i].user)||!llm_msg(messages,"assistant",history[i].answer))goto done;
     if(!llm_msg(messages,"user",question))goto done;
     body=cJSON_PrintUnformatted(root);
@@ -361,8 +367,8 @@ static int llm_attempt(const char *question,pato_llm_stream *s,bool reasoning,bo
     while(!esp_http_client_is_complete_data_received(llm_conn)){
         char chunk[512];
         int64_t remaining=5000-(esp_timer_get_time()-attempt)/1000;
-        if((!s->first&&remaining<=0)||esp_timer_get_time()-attempt>12000000){http=-6;goto done;}
-        if(!s->first)esp_http_client_set_timeout_ms(llm_conn,(int)remaining);
+        if((!s->first&&!s->tool_seen&&remaining<=0)||esp_timer_get_time()-attempt>(s->drawing?25000000:12000000)){http=-6;goto done;}
+        if(!s->first&&!s->tool_seen)esp_http_client_set_timeout_ms(llm_conn,(int)remaining);
         else esp_http_client_set_timeout_ms(llm_conn,5000);
         int n=esp_http_client_read(llm_conn,chunk,sizeof chunk);
         if(n<=0){
@@ -396,17 +402,10 @@ done:
     }
     return http;
 }
-static bool unpack_screen_action(const pato_llm_stream *s,char *out,size_t cap){
-    if(!s->display_allowed||!s->tool_finish||s->tool_invalid||
-       strcmp(s->tool_name,"mostrar_texto")||strstr(s->tool_arguments,"\\u0000"))return false;
-    cJSON *j=cJSON_ParseWithOpts(s->tool_arguments,NULL,true);
-    const cJSON *field=cJSON_GetObjectItemCaseSensitive(j,"texto");
-    const char *t=cJSON_GetStringValue(field);
-    const bool ok=cJSON_IsObject(j)&&j->child==field&&field&&!field->next&&
-                  pato_display_valid(t)&&strlen(t)<cap;
-    if(ok)memcpy(out,t,strlen(t)+1);
-    cJSON_Delete(j);
-    return ok;
+static void prepare_llm(pato_llm_stream *s,char *out,size_t cap,pato_sentence_fn emit,void *ctx,int64_t start,bool drawing){
+    memset(s,0,sizeof *s);
+    s->out=out;s->cap=cap;s->start=start;s->emit=emit;s->ctx=ctx;
+    s->display_allowed=drawing;s->drawing=drawing;
 }
 int pato_chat_stream(const char *question,char *out,size_t cap,pato_sentence_fn emit,void *ctx) {
     if(!out||cap<2||!emit||!question||!*question)return -5;
@@ -415,19 +414,25 @@ int pato_chat_stream(const char *question,char *out,size_t cap,pato_sentence_fn 
     pato_llm_stream *s=heap_caps_calloc(1,sizeof *s,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     if(!s)return -4;
     const int64_t start=esp_timer_get_time();
-    const bool display=pato_display_intent(question);
-    *s=(pato_llm_stream){.out=out,.cap=cap,.start=start,.emit=emit,.ctx=ctx,.display_allowed=display};
-    int http=llm_attempt(question,s,true,false);
-    if(!s->sent&&(http==400||http==404||http==429||http>=500||http<0)){
-        *s=(pato_llm_stream){.out=out,.cap=cap,.start=start,.emit=emit,.ctx=ctx,.display_allowed=display};
+    const bool drawing=pato_drawing_intent(question);
+    prepare_llm(s,out,cap,emit,ctx,start,drawing);
+    int http=llm_attempt(question,s,!drawing,false);
+    if(!drawing&&!s->sent&&(http==400||http==404||http==429||http>=500||http<0)){
+        prepare_llm(s,out,cap,emit,ctx,start,drawing);
         out[0]=0;
         http=llm_attempt(question,s,http!=400,http!=400);
     }
     // Fully relinquish the LLM TLS session before the audio worker starts.
     if(llm_conn){esp_http_client_cleanup(llm_conn);llm_conn=NULL;}
-    if(http==200&&s->tool_seen){
-        http=unpack_screen_action(s,out,cap)?PATO_SCREEN_ACTION:-5;
-        if(http==-5)out[0]=0;
+    if(http==200&&drawing){
+        pato_scene scene;
+        const bool valid=s->tool_seen&&s->tool_finish&&!s->tool_invalid&&
+            !strcmp(s->tool_name,"mostrar_desenho")&&pato_drawing_parse(s->tool_arguments,&scene);
+        http=valid&&pato_drawing_publish(&scene)?PATO_DRAW_ACTION:-5;
+        out[0]=0;
+        if(http==PATO_DRAW_ACTION)
+            printf("PATO DRAW QUEUED seconds=%u shapes=%u\n",(unsigned)scene.seconds,(unsigned)scene.n);
+        else puts("PATO DRAW INVALID");
     }
     if(http==200&&s->n>s->sent&&!llm_emit(s,s->n))http=-6;
     if(http==200&&strlen(question)<sizeof history[0].user&&s->n<sizeof history[0].answer){

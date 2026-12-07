@@ -26,6 +26,29 @@ static inline bool pato_display_intent(const char *input) {
     }
     return false;
 }
+/* Only a direct spoken command opens the drawing tool; chat has no tool access. */
+static inline bool pato_drawing_intent(const char *input){
+    if(!input)return false;
+    while(isspace((unsigned char)*input))++input;
+    if(!strncasecmp(input,"por favor",9)){
+        input+=9;while(isspace((unsigned char)*input)||*input==',')++input;
+    }
+    const char *draw[]={"desenhe","desenha"};
+    for(unsigned i=0;i<sizeof draw/sizeof *draw;i++){
+        size_t n=strlen(draw[i]);
+        if(!strncasecmp(input,draw[i],n)&&isspace((unsigned char)input[n]))return true;
+    }
+    if(!pato_display_intent(input))return false;
+    const char *show[]={"mostre","mostra","exiba","exibe","coloque","coloca"};
+    for(unsigned i=0;i<sizeof show/sizeof *show;i++){
+        size_t n=strlen(show[i]);
+        if(strncasecmp(input,show[i],n)||!isspace((unsigned char)input[n]))continue;
+        const char *s=input+n;while(isspace((unsigned char)*s))++s;
+        return !strncasecmp(s,"um ",3)||!strncasecmp(s,"uma ",4)||
+               !strncasecmp(s,"o ",2)||!strncasecmp(s,"a ",2);
+    }
+    return false;
+}
 // A limited alphabet for the prototype screen: printable ASCII and
 // Latin letters, including the Portuguese accents encoded in UTF-8.
 static inline bool pato_display_valid(const char *s) {
