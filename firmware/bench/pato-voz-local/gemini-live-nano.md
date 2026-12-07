@@ -10,4 +10,10 @@ Verificado: compilação e partição do ESP32-P4; teste de host recompôs os bl
 
 ## Tentativa de instalação
 
-O Windows identificou o Nano e o esptool iniciou a substituição da partição app. A COM5 desapareceu com 23,7% da transferência e não voltou na segunda checagem do Windows. A gravação não foi verificada; o app pode estar incompleto. Bootloader e tabela de partições não foram alvo. Imagem anterior verificada e preservada. Próximo passo: reconectar USB de dados, regravar o app com a imagem verificada e testar o turno via microfone.
+O Windows identificou o Nano e o esptool iniciou a substituição da partição app. A COM5 desapareceu com 23,7% da transferência e não voltou na segunda checagem do Windows. A gravação não foi verificada; o app pode estar incompleto. Bootloader e tabela de partições não foram alvo. Imagem anterior verificada e preservada. Próximo passo: reconectar USB de dados e restaurar a imagem anterior verificada.
+
+## Escopo e latência
+
+Não habilitar Gemini no firmware de uso por menores. Os [termos da Gemini API](https://aistudio.google.com/docs/terms#age-requirements) excluem aplicações direcionadas a menores de 18 anos ou que eles provavelmente acessem, inclusive no plano pago. O código nesta branch é experimental; não houve validação na placa. Para demonstração offline, usar apenas funções locais, como olhos, toque e falas pré-gravadas (não a cadeia de transcrição e conversa na nuvem).
+
+Os 567 ms do ensaio de nuvem medem do envio ao primeiro pacote de áudio com a sessão já aberta e não incluem os 4,90 s observados para abertura da sessão. O build Nano abre sessão por turno e aguarda o áudio completo antes de tocar; não há medida de fim da fala até o primeiro som na placa.
