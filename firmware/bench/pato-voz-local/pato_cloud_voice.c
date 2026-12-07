@@ -1,4 +1,5 @@
 #include "pato_voice_order.h"
+#include "pato_voice_chunks.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdatomic.h>
@@ -182,6 +183,7 @@ int pato_cloud_speak(const char *text,int64_t started,unsigned mode) {
     esp_err_t transport_error=ESP_OK;
     const bool live=(mode&PATO_VOICE_LIVE_FLAG)!=0;
     const bool pipeline=(mode&PATO_VOICE_PIPE_FLAG)!=0;
+    const bool buffered=live&&pipeline; /* Normal conversation commits one full phrase at a time. */
     mode &= ~(PATO_VOICE_LIVE_FLAG|PATO_VOICE_PIPE_FLAG);
     const bool gemini=mode==PATO_VOICE_GEMINI, fish=mode==PATO_VOICE_FISH, heygen=mode==PATO_VOICE_HEYGEN;
     const bool free_demo=fish||heygen;
@@ -194,7 +196,9 @@ int pato_cloud_speak(const char *text,int64_t started,unsigned mode) {
     pm_state *s=calloc(1,sizeof(*s));
     int result=0, http=0;
     bool pending_audio=false;
+    enum { PHRASE_CAP=1200000 };
     size_t total=0;
+    uint8_t *phrase=NULL;
     cJSON *j=cJSON_CreateObject();
     char *body=NULL;
     char auth[168]={0};
@@ -244,6 +248,48 @@ int pato_cloud_speak(const char *text,int64_t started,unsigned mode) {
     http=esp_http_client_get_status_code(client);
     if(http<=0)last_transport_failed=true;
     if(http!=200||!h.accept_pcm)goto done;
+    if(buffered){
+        phase="phrase_download";
+        phrase=heap_caps_malloc(PHRASE_CAP,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+        if(!phrase)goto done;
+        const int64_t deadline=attempt_start+20000000;
+        for(;;){
+            const int64_t left=(deadline-esp_timer_get_time())/1000;
+            if(left<=0)goto done;
+            const size_t room=PHRASE_CAP-total;
+            esp_http_client_set_timeout_ms(client,left<6000?(int)left:6000);
+            // The HTTP parser may report complete with bytes still cached by
+            // fetch_headers; read the cache before accepting the phrase.
+            int n=esp_http_client_read(client,room?(char*)phrase+total:(char*)first,
+                                      room?(room<BLOCK?room:BLOCK):1);
+            if(n==-ESP_ERR_HTTP_EAGAIN){vTaskDelay(1);continue;}
+            if(n<0||(!room&&n>0))goto done;
+            if(!n){
+                if(esp_http_client_is_complete_data_received(client))break;
+                vTaskDelay(1);
+                continue;
+            }
+            if(!total)printf("PATO TTS FIRST_BYTE %s ttfb_ms=%lld\n",label,
+                (long long)((esp_timer_get_time()-attempt_start)/1000));
+            total+=(size_t)n;
+        }
+        if(!pato_pcm_complete(total,PHRASE_CAP,esp_http_client_is_complete_data_received(client)))goto done;
+        phase="phrase_play";
+        if(!audio_prepare())goto done;
+        pato_audio_wait();
+        audio_label=label;
+        audio_started=started;
+        atomic_store(&audio_failed,false);
+        pending_audio=true;
+        audio_in_flight=true;
+        xTaskNotifyGive(audio_task);
+        for(size_t i=0;i<total;i+=BLOCK){
+            const size_t n=total-i;
+            if(!push_pcm(s,phrase+i,n<BLOCK?n:BLOCK))goto done;
+        }
+        if(!s->have_lo)result=1;
+        goto done;
+    }
     phase="audio";
     while(total<pre){
         int64_t remaining=5000-(esp_timer_get_time()-attempt_start)/1000;
@@ -284,13 +330,13 @@ done:
     if(pending_audio){
         const unsigned char end=0;
         xMessageBufferSend(audio_ring,&end,1,portMAX_DELAY);
-        if(!pipeline||result!=1) {
+        if(!pipeline||buffered||result!=1) {
             pato_audio_wait();
             if(atomic_load(&audio_failed)||result!=1)result=audio_first?-1:0;
             else if(!audio_first)result=0;
         }
     }
-    if(result==0){
+    if(result!=1){
         int detail=0,flags=0;
         esp_err_t tls=client?esp_http_client_get_and_clear_last_tls_error(client,&detail,&flags):ESP_OK;
         printf("PATO TTS DIAG phase=%s err=%d tls=%d detail=%d heap=%u largest=%u\n",
@@ -312,6 +358,7 @@ done:
     wipe(auth,sizeof auth);
     if(body){wipe(body,strlen(body));cJSON_free(body);}
     if(j){ char *t=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(j,"input"));if(t)wipe(t,strlen(t));cJSON_Delete(j);}
+    if(phrase){wipe(phrase,total);free(phrase);}
     if(first){wipe(first,PREBUFFER);free(first);}
     if(s){wipe(s,sizeof *s);free(s);}
     return result;

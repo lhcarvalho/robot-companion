@@ -1,5 +1,6 @@
 #include "pato_voice_eq.h"
 #include "pato_voice_order.h"
+#include "pato_voice_chunks.h"
 #include "pato_ab.h"
 #include "pato_actions.h"
 #include "pato_drawing.h"
@@ -118,7 +119,8 @@ static void voice_worker(void *unused) {
         if(xQueueReceive(voice_jobs,&job,portMAX_DELAY)!=pdTRUE)continue;
         if(job.end){pato_audio_wait();xSemaphoreGive(voice_done);continue;}
         output_started=true;
-        (void)speak_piece(job.text,job.local?3:0,true);
+        if(!speak_piece(job.text,job.local?3:0,true))
+            puts("PATO VOICE PHRASE OUTPUT ERROR");
         volatile char *p=job.text;
         for(size_t i=0;i<sizeof job.text;i++)p[i]=0;
     }
@@ -147,7 +149,16 @@ static bool queue_sentence(void *ctx,const char *text,size_t len) {
         j.text[n++]=(c=='\n'||c=='\r')?' ':c;
     }
     if(!n)return true;
-    const bool ok=xQueueSend(voice_jobs,&j,0)==pdTRUE;
+    bool ok=true;
+    for(size_t pos=0;pos<n;){
+        while(pos<n&&pato_voice_space((unsigned char)j.text[pos]))++pos;
+        if(pos==n)break;
+        size_t count=pato_voice_chunk(j.text+pos,n-pos);
+        sentence_job phrase={.local=j.local};
+        memcpy(phrase.text,j.text+pos,count);
+        if(xQueueSend(voice_jobs,&phrase,portMAX_DELAY)!=pdTRUE){ok=false;break;}
+        pos+=count;
+    }
     volatile char *p=j.text;
     for(size_t i=0;i<sizeof j.text;i++)p[i]=0;
     return ok;
@@ -265,7 +276,7 @@ static bool speak_piece(const char *text,unsigned ab,bool pipeline)
     if((ab==0 && !local_voice_selected()) || ab==4 || ab==5 || ab==6 || ab==7) {
         const unsigned flags=PATO_VOICE_KOKORO|PATO_VOICE_LIVE_FLAG|(pipeline?PATO_VOICE_PIPE_FLAG:0);
         int cloud=!ab?pato_cloud_speak(text,started,flags):pato_cloud_speak(text,started,ab);
-        if(!ab&&!cloud&&pato_cloud_transport_failed()&&llm_gate&&
+        if(!pipeline&&!ab&&!cloud&&pato_cloud_transport_failed()&&llm_gate&&
             xSemaphoreTake(llm_gate,pdMS_TO_TICKS(5500))==pdTRUE){
             // Give TLS space on the Nano if the concurrent first attempt failed.
             // Never retry once the first samples have started to play.
@@ -275,6 +286,7 @@ static bool speak_piece(const char *text,unsigned ab,bool pipeline)
             xSemaphoreGive(llm_gate);
         }
         if(cloud!=0) return cloud>0;
+        if(pipeline&&!ab)puts("PATO VOICE PHRASE FALLBACK LOCAL");
     }
     pato_audio_wait();
     pcm = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
