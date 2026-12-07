@@ -269,19 +269,16 @@ static bool llm_event(void *opaque,const char *data) {
     const cJSON *choice=cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(j,"choices"),0);
     if(cJSON_IsString(cJSON_GetObjectItemCaseSensitive(choice,"finish_reason")))s->have_finish=true;
     const char *t=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(choice,"delta"),"content"));
-    bool ok=true;
     if(t&&*t){
         if(!s->ttft)s->ttft=esp_timer_get_time();
         size_t n=strlen(t);
         if(n>=s->cap-s->n)s->truncated=true;
         if(!s->truncated) {memcpy(s->out+s->n,t,n+1);s->n+=n;}
-        if(!s->sent){
-            size_t boundary=pato_first_boundary(s->out,s->n);
-            if(boundary)ok=llm_emit(s,boundary);
-        }
+        // Record the first sentence without opening a second connection.
+        if(!s->first&&pato_first_boundary(s->out,s->n))s->first=esp_timer_get_time();
     }
     cJSON_Delete(j);
-    return ok;
+    return true;
 }
 static bool llm_msg(cJSON *messages,const char *role,const char *content) {
     cJSON *m=cJSON_CreateObject();
@@ -386,6 +383,8 @@ int pato_chat_stream(const char *question,char *out,size_t cap,pato_sentence_fn 
         out[0]=0;
         http=llm_attempt(question,s,http!=400,http!=400);
     }
+    // Fully relinquish the LLM TLS session before the audio worker starts.
+    if(llm_conn){esp_http_client_cleanup(llm_conn);llm_conn=NULL;}
     if(http==200&&s->n>s->sent&&!llm_emit(s,s->n))http=-6;
     if(http==200&&strlen(question)<sizeof history[0].user&&s->n<sizeof history[0].answer){
         if(history_count==4){memmove(history,history+1,3*sizeof history[0]);--history_count;}
