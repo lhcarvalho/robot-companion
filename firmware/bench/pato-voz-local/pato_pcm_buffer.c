@@ -1,6 +1,8 @@
 #include "pato_voice_eq.h"
 #include "pato_voice_order.h"
 #include "pato_ab.h"
+#include "pato_actions.h"
+#include <stdarg.h>
 #include "pato_resample.h"
 #include <math.h>
 #include <stdbool.h>
@@ -92,6 +94,23 @@ static QueueHandle_t voice_jobs;
 static SemaphoreHandle_t voice_done,llm_gate;
 extern void pato_llm_release_idle(void);
 static bool skip_whole_reply;
+static bool screen_action_pending;
+/* Override just the final screen card for a validated display action;
+   other snprintf call sites in the retained wake module are unchanged. */
+int pato_wake_format(char *dst,size_t cap,const char *fmt,...){
+    va_list a;
+    va_start(a,fmt);
+    int result;
+    if(screen_action_pending&&!strcmp(fmt,"Ouvi:\n%s\n\nPato:\n%s")){
+        (void)va_arg(a,const char *);
+        const char *text=va_arg(a,const char *);
+        screen_action_pending=false;
+        result=snprintf(dst,cap,"%s",text);
+        if(result>=0&&(size_t)result<cap)puts("PATO ACTION DISPLAY");
+    } else result=vsnprintf(dst,cap,fmt,a);
+    va_end(a);
+    return result;
+}
 static bool output_started;
 static void voice_worker(void *unused) {
     (void)unused;
@@ -136,6 +155,7 @@ static bool queue_sentence(void *ctx,const char *text,size_t len) {
 }
 int pato_diag_chat_reply(const char *text, char *reply, size_t cap)
 {
+    screen_action_pending=false;
     run_ab=cap>=sizeof reference_phrase?pato_test_mode(text):0;
     if (run_ab==PATO_SET_VOICE_LOCAL || run_ab==PATO_SET_VOICE_AUTO) {
         const bool local=run_ab==PATO_SET_VOICE_LOCAL;
@@ -156,6 +176,11 @@ int pato_diag_chat_reply(const char *text, char *reply, size_t cap)
         sentence_job end={.end=true};
         xQueueSend(voice_jobs,&end,portMAX_DELAY);
         xSemaphoreTake(voice_done,portMAX_DELAY);
+        if(status==PATO_SCREEN_ACTION){
+            skip_whole_reply=true;
+            screen_action_pending=true;
+            return 200;
+        }
         skip_whole_reply=status==200&&output_started;
         if(status!=200&&!output_started)
             (void)speak_piece("Desculpa, pode repetir?",3,false);
