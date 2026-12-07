@@ -163,9 +163,14 @@ static bool queue_sentence(void *ctx,const char *text,size_t len) {
     for(size_t i=0;i<sizeof j.text;i++)p[i]=0;
     return ok;
 }
+extern bool pato_gemini_take_answer(char *,size_t);
 int pato_diag_chat_reply(const char *text, char *reply, size_t cap)
 {
     draw_action_pending=false;
+    if(pato_gemini_take_answer(reply,cap)){
+        skip_whole_reply=true;
+        return 200;
+    }
     run_ab=cap>=sizeof reference_phrase?pato_test_mode(text):0;
     if (run_ab==PATO_SET_VOICE_LOCAL || run_ab==PATO_SET_VOICE_AUTO) {
         const bool local=run_ab==PATO_SET_VOICE_LOCAL;

@@ -14,6 +14,9 @@
 #include "esp_http_client.h"
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
+#include "esp_transport_ws.h"
+#include "esp_transport_ssl.h"
+#include "mbedtls/base64.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/message_buffer.h"
@@ -43,8 +46,16 @@ bool pato_tts_init(i2s_chan_handle_t ch,gpio_num_t pin) {
     amp=pin;
     return pato_tts_engine_init(ch,pin);
 }
+static int gemini_turn(const int16_t *,size_t,char *,size_t);
+extern const char *pato_gemini_live_key(void);
 int pato_timed_transcribe(const int16_t *audio,size_t n,char *text,size_t cap) {
     turn_start=esp_timer_get_time();
+    if(pato_gemini_live_key()){
+        release_speech_idle();
+        pato_llm_release_idle();
+        if(gemini_turn(audio,n,text,cap)==200)return 200;
+        puts("PATO GEMINI LIVE FALLBACK");
+    }
     if(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)<45000){
         release_speech_idle();
         pato_llm_release_idle();
@@ -363,3 +374,5 @@ done:
     if(s){wipe(s,sizeof *s);free(s);}
     return result;
 }
+
+#include "pato_gemini_live.inc"

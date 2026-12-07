@@ -27,6 +27,19 @@
 static EventGroupHandle_t events;
 static char api_key[160];
 static char claude_key[256];
+static char gemini_key[256];
+const char *pato_gemini_live_key(void){
+    return gemini_key[0]&&events&&(xEventGroupGetBits(events)&GOT_IP)?gemini_key:NULL;
+}
+static bool gemini_key_valid(const char *s){
+    const size_t n=strlen(s);
+    if(n<24||n>=sizeof gemini_key)return false;
+    for(;*s;++s){
+        const unsigned char c=(unsigned char)*s;
+        if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='.'||c=='_'||c=='-'))return false;
+    }
+    return true;
+}
 
 static void scrub(void *data,size_t n) {
     volatile uint8_t *p=data;
@@ -57,19 +70,22 @@ bool pato_stt_connect(void) {
     uart_flush_input(UART_NUM_0);
     puts("PATO STT INPUT");fflush(stdout);
     int64_t until=esp_timer_get_time()+300000000;
-    bool sync=false, want_claude=false;
+    bool sync=false, want_claude=false,want_gemini=false;
     while(esp_timer_get_time()<until){
         if(!line(magic,sizeof magic,until))continue;
+        if(!strcmp(magic,"PATO GEMINI")){sync=true;want_claude=true;want_gemini=true;break;}
         if(!strcmp(magic,"PATO CLAUDE")){sync=true;want_claude=true;break;}
         if(!strcmp(magic,"PATO STT")){sync=true;break;}
     }
     bool ok=sync&&line(ssid,sizeof ssid,until)&&line(pass,sizeof pass,until)&&
         line(api_key,sizeof api_key,until)&&
-        (!want_claude||line(claude_key,sizeof claude_key,until))&&line(ts,sizeof ts,until);
+        (!want_claude||line(claude_key,sizeof claude_key,until))&&
+        (!want_gemini||line(gemini_key,sizeof gemini_key,until))&&line(ts,sizeof ts,until);
     uart_driver_delete(UART_NUM_0);
     const uint64_t epoch=strtoull(ts,NULL,10);
     if(!ok||strlen(pass)<8||strlen(pass)>63||strncmp(api_key,"sk-or-",6)||
-       (want_claude&&strncmp(claude_key,"sk-ant-",7))||epoch<1767225600||epoch>1924992000){ok=false;goto done;}
+       (want_claude&&strncmp(claude_key,"sk-ant-",7))||
+       (want_gemini&&!gemini_key_valid(gemini_key))||epoch<1767225600||epoch>1924992000){ok=false;goto done;}
     const struct timeval tv={.tv_sec=(time_t)epoch};
     if(settimeofday(&tv,NULL)!=0){ok=false;goto done;}
     memcpy(conf.sta.ssid,ssid,strlen(ssid));
@@ -90,8 +106,8 @@ bool pato_stt_connect(void) {
     if(ok)ok=(xEventGroupWaitBits(events,GOT_IP|LOST_LINK,pdFALSE,pdFALSE,pdMS_TO_TICKS(25000))&GOT_IP)!=0;
 done:
     scrub(&conf,sizeof conf);scrub(ssid,sizeof ssid);scrub(pass,sizeof pass);
-    if(!ok){scrub(api_key,sizeof api_key);scrub(claude_key,sizeof claude_key);}
-    else if(want_claude)puts("PATO CLAUDE READY");
+    if(!ok){scrub(api_key,sizeof api_key);scrub(claude_key,sizeof claude_key);scrub(gemini_key,sizeof gemini_key);}
+    else{if(want_claude)puts("PATO CLAUDE READY");if(want_gemini)puts("PATO GEMINI LIVE READY");}
     puts(ok?"PATO STT WIFI OK":"PATO STT WIFI ERROR");fflush(stdout);
     return ok;
 }
