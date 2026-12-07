@@ -26,6 +26,7 @@
 #define LOST_LINK BIT1
 static EventGroupHandle_t events;
 static char api_key[160];
+static char claude_key[256];
 
 static void scrub(void *data,size_t n) {
     volatile uint8_t *p=data;
@@ -56,16 +57,19 @@ bool pato_stt_connect(void) {
     uart_flush_input(UART_NUM_0);
     puts("PATO STT INPUT");fflush(stdout);
     int64_t until=esp_timer_get_time()+300000000;
-    bool sync=false;
+    bool sync=false, want_claude=false;
     while(esp_timer_get_time()<until){
-        if(line(magic,sizeof magic,until)&&!strcmp(magic,"PATO STT")){sync=true;break;}
+        if(!line(magic,sizeof magic,until))continue;
+        if(!strcmp(magic,"PATO CLAUDE")){sync=true;want_claude=true;break;}
+        if(!strcmp(magic,"PATO STT")){sync=true;break;}
     }
     bool ok=sync&&line(ssid,sizeof ssid,until)&&line(pass,sizeof pass,until)&&
-        line(api_key,sizeof api_key,until)&&line(ts,sizeof ts,until);
+        line(api_key,sizeof api_key,until)&&
+        (!want_claude||line(claude_key,sizeof claude_key,until))&&line(ts,sizeof ts,until);
     uart_driver_delete(UART_NUM_0);
     const uint64_t epoch=strtoull(ts,NULL,10);
     if(!ok||strlen(pass)<8||strlen(pass)>63||strncmp(api_key,"sk-or-",6)||
-       epoch<1767225600||epoch>1924992000){ok=false;goto done;}
+       (want_claude&&strncmp(claude_key,"sk-ant-",7))||epoch<1767225600||epoch>1924992000){ok=false;goto done;}
     const struct timeval tv={.tv_sec=(time_t)epoch};
     if(settimeofday(&tv,NULL)!=0){ok=false;goto done;}
     memcpy(conf.sta.ssid,ssid,strlen(ssid));
@@ -86,7 +90,8 @@ bool pato_stt_connect(void) {
     if(ok)ok=(xEventGroupWaitBits(events,GOT_IP|LOST_LINK,pdFALSE,pdFALSE,pdMS_TO_TICKS(25000))&GOT_IP)!=0;
 done:
     scrub(&conf,sizeof conf);scrub(ssid,sizeof ssid);scrub(pass,sizeof pass);
-    if(!ok)scrub(api_key,sizeof api_key);
+    if(!ok){scrub(api_key,sizeof api_key);scrub(claude_key,sizeof claude_key);}
+    else if(want_claude)puts("PATO CLAUDE READY");
     puts(ok?"PATO STT WIFI OK":"PATO STT WIFI ERROR");fflush(stdout);
     return ok;
 }
@@ -308,6 +313,8 @@ static bool llm_msg(cJSON *messages,const char *role,const char *content) {
     if(!cJSON_AddItemToArray(messages,m)){cJSON_Delete(m);return false;}
     return cJSON_AddStringToObject(m,"role",role)&&cJSON_AddStringToObject(m,"content",content);
 }
+#include "pato_claude.inc"
+
 static int llm_attempt(const char *question,pato_llm_stream *s,bool reasoning,bool gemma_only) {
     cJSON *root=cJSON_CreateObject();
     int http=-4; bool drained=false;
@@ -413,6 +420,7 @@ int pato_chat_stream(const char *question,char *out,size_t cap,pato_sentence_fn 
     if(!out||cap<2||!emit||!question||!*question)return -5;
     out[0]=0;
     if(!events||!(xEventGroupGetBits(events)&GOT_IP))return -3;
+    if(claude_key[0])return claude_reply(question,out,cap,emit,ctx);
     pato_llm_stream *s=heap_caps_calloc(1,sizeof *s,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     if(!s)return -4;
     const int64_t start=esp_timer_get_time();
