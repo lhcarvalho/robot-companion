@@ -316,17 +316,19 @@ static int llm_attempt(const char *question,pato_llm_stream *s,bool reasoning,bo
     cJSON *p=cJSON_AddObjectToObject(root,"provider"),*messages=cJSON_AddArrayToObject(root,"messages");
     if(!p||!messages||
        !cJSON_AddStringToObject(root,"model",gemma_only?PATO_GEMMA:PATO_LUNA)||
-       !cJSON_AddStringToObject(p,"sort","latency")||!cJSON_AddStringToObject(p,"data_collection","deny")||!cJSON_AddBoolToObject(p,"zdr",true)||
-       !cJSON_AddBoolToObject(root,"stream",true)||!cJSON_AddNumberToObject(root,"max_tokens",s->drawing?2200:150)||
-       !cJSON_AddNumberToObject(root,"temperature",0.7))goto done;
+       !cJSON_AddStringToObject(p,"data_collection","deny")||!cJSON_AddBoolToObject(p,"zdr",true)||
+       !cJSON_AddBoolToObject(root,"stream",true)||!cJSON_AddNumberToObject(root,"max_tokens",s->drawing?2200:150))goto done;
     if(!gemma_only&&!s->drawing){
         cJSON *m=cJSON_AddArrayToObject(root,"models");
         cJSON *g=m?cJSON_CreateString(PATO_GEMMA):NULL,*l=m?cJSON_CreateString(PATO_LUNA):NULL;
         if(!m||!g||!l){cJSON_Delete(g);cJSON_Delete(l);goto done;}
         cJSON_AddItemToArray(m,l);cJSON_AddItemToArray(m,g);
     }
-    cJSON *usage=cJSON_AddObjectToObject(root,"usage");
-    if(!usage||!cJSON_AddBoolToObject(usage,"include",true))goto done;
+    if(!s->drawing){
+        cJSON *usage=cJSON_AddObjectToObject(root,"usage");
+        if(!usage||!cJSON_AddBoolToObject(usage,"include",true)||
+           !cJSON_AddStringToObject(p,"sort","latency")||!cJSON_AddNumberToObject(root,"temperature",0.7))goto done;
+    }
     if(s->drawing){
         if(!cJSON_AddBoolToObject(p,"require_parameters",true))goto done;
         cJSON *tools=cJSON_Parse(drawing_tool);
