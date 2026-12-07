@@ -1,0 +1,786 @@
+{
+  "system": "Você cria desenhos infantis simples para a tela do Pato, só usando mostrar_desenho. Responda com uma chamada à ferramenta e sem texto. A área de desenho é quadrada, x de 0 a 100 da esquerda para a direita, y de 0 a 100 de cima para baixo. Use a lista na ordem de pintura, do fundo para a frente. Círculos, retângulos e polígonos são preenchidos. Sem texto, imagens prontas ou catálogo. Priorize um desenho centralizado, reconhecível e com bom contraste. Não ultrapasse as bordas.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "duracao_s": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10
+      },
+      "fundo": {
+        "type": "string",
+        "enum": [
+          "branco",
+          "preto",
+          "azul",
+          "azul_claro",
+          "amarelo",
+          "vermelho",
+          "verde",
+          "verde_claro",
+          "marrom",
+          "rosa",
+          "cinza",
+          "laranja",
+          "roxo"
+        ]
+      },
+      "formas": {
+        "type": "array",
+        "items": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "tipo": {
+                  "type": "string",
+                  "enum": [
+                    "circulo"
+                  ]
+                },
+                "cor": {
+                  "type": "string",
+                  "enum": [
+                    "branco",
+                    "preto",
+                    "azul",
+                    "azul_claro",
+                    "amarelo",
+                    "vermelho",
+                    "verde",
+                    "verde_claro",
+                    "marrom",
+                    "rosa",
+                    "cinza",
+                    "laranja",
+                    "roxo"
+                  ]
+                },
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "raio": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                }
+              },
+              "required": [
+                "tipo",
+                "cor",
+                "x",
+                "y",
+                "raio"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "tipo": {
+                  "type": "string",
+                  "enum": [
+                    "linha"
+                  ]
+                },
+                "cor": {
+                  "type": "string",
+                  "enum": [
+                    "branco",
+                    "preto",
+                    "azul",
+                    "azul_claro",
+                    "amarelo",
+                    "vermelho",
+                    "verde",
+                    "verde_claro",
+                    "marrom",
+                    "rosa",
+                    "cinza",
+                    "laranja",
+                    "roxo"
+                  ]
+                },
+                "de": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "ate": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "espessura": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 8
+                }
+              },
+              "required": [
+                "tipo",
+                "cor",
+                "de",
+                "ate",
+                "espessura"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "tipo": {
+                  "type": "string",
+                  "enum": [
+                    "retangulo"
+                  ]
+                },
+                "cor": {
+                  "type": "string",
+                  "enum": [
+                    "branco",
+                    "preto",
+                    "azul",
+                    "azul_claro",
+                    "amarelo",
+                    "vermelho",
+                    "verde",
+                    "verde_claro",
+                    "marrom",
+                    "rosa",
+                    "cinza",
+                    "laranja",
+                    "roxo"
+                  ]
+                },
+                "de": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "ate": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              },
+              "required": [
+                "tipo",
+                "cor",
+                "de",
+                "ate"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "tipo": {
+                  "type": "string",
+                  "enum": [
+                    "poligono"
+                  ]
+                },
+                "cor": {
+                  "type": "string",
+                  "enum": [
+                    "branco",
+                    "preto",
+                    "azul",
+                    "azul_claro",
+                    "amarelo",
+                    "vermelho",
+                    "verde",
+                    "verde_claro",
+                    "marrom",
+                    "rosa",
+                    "cinza",
+                    "laranja",
+                    "roxo"
+                  ]
+                },
+                "pontos": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 3,
+                  "maxItems": 16
+                }
+              },
+              "required": [
+                "tipo",
+                "cor",
+                "pontos"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "minItems": 1,
+        "maxItems": 28
+      }
+    },
+    "required": [
+      "duracao_s",
+      "fundo",
+      "formas"
+    ],
+    "additionalProperties": false
+  },
+  "testes": {
+    "coracao": {
+      "pedido": "Desenhe um coração por quatro segundos.",
+      "modelo": "openai/gpt-6-luna",
+      "argumentos": {
+        "duracao_s": 4,
+        "fundo": "branco",
+        "formas": [
+          {
+            "tipo": "poligono",
+            "cor": "vermelho",
+            "pontos": [
+              [
+                50,
+                82
+              ],
+              [
+                22,
+                55
+              ],
+              [
+                20,
+                45
+              ],
+              [
+                23,
+                35
+              ],
+              [
+                29,
+                29
+              ],
+              [
+                38,
+                29
+              ],
+              [
+                44,
+                33
+              ],
+              [
+                50,
+                41
+              ],
+              [
+                56,
+                33
+              ],
+              [
+                63,
+                29
+              ],
+              [
+                72,
+                29
+              ],
+              [
+                78,
+                35
+              ],
+              [
+                80,
+                45
+              ],
+              [
+                78,
+                55
+              ]
+            ]
+          }
+        ]
+      },
+      "bytes_argumentos": 203,
+      "custo_usd": 0.0001362
+    },
+    "carro": {
+      "pedido": "Desenhe um carro por quatro segundos.",
+      "modelo": "openai/gpt-6-luna",
+      "argumentos": {
+        "duracao_s": 4,
+        "fundo": "azul_claro",
+        "formas": [
+          {
+            "tipo": "circulo",
+            "cor": "amarelo",
+            "x": 79,
+            "y": 20,
+            "raio": 9
+          },
+          {
+            "tipo": "retangulo",
+            "cor": "verde",
+            "de": [
+              0,
+              77
+            ],
+            "ate": [
+              100,
+              100
+            ]
+          },
+          {
+            "tipo": "poligono",
+            "cor": "vermelho",
+            "pontos": [
+              [
+                17,
+                66
+              ],
+              [
+                24,
+                52
+              ],
+              [
+                37,
+                45
+              ],
+              [
+                64,
+                45
+              ],
+              [
+                76,
+                57
+              ],
+              [
+                85,
+                61
+              ],
+              [
+                88,
+                75
+              ],
+              [
+                14,
+                75
+              ]
+            ]
+          },
+          {
+            "tipo": "retangulo",
+            "cor": "azul_claro",
+            "de": [
+              38,
+              48
+            ],
+            "ate": [
+              62,
+              59
+            ]
+          },
+          {
+            "tipo": "poligono",
+            "cor": "azul_claro",
+            "pontos": [
+              [
+                27,
+                59
+              ],
+              [
+                38,
+                48
+              ],
+              [
+                38,
+                59
+              ]
+            ]
+          },
+          {
+            "tipo": "linha",
+            "cor": "preto",
+            "de": [
+              14,
+              75
+            ],
+            "ate": [
+              88,
+              75
+            ],
+            "espessura": 3
+          },
+          {
+            "tipo": "circulo",
+            "cor": "preto",
+            "x": 31,
+            "y": 75,
+            "raio": 9
+          },
+          {
+            "tipo": "circulo",
+            "cor": "cinza",
+            "x": 31,
+            "y": 75,
+            "raio": 4
+          },
+          {
+            "tipo": "circulo",
+            "cor": "preto",
+            "x": 70,
+            "y": 75,
+            "raio": 9
+          },
+          {
+            "tipo": "circulo",
+            "cor": "cinza",
+            "x": 70,
+            "y": 75,
+            "raio": 4
+          },
+          {
+            "tipo": "retangulo",
+            "cor": "amarelo",
+            "de": [
+              81,
+              63
+            ],
+            "ate": [
+              87,
+              69
+            ]
+          }
+        ]
+      },
+      "bytes_argumentos": 781,
+      "custo_usd": 0.0002467
+    },
+    "arvore": {
+      "pedido": "Desenhe uma árvore de Natal por quatro segundos.",
+      "modelo": "openai/gpt-6-luna",
+      "argumentos": {
+        "duracao_s": 4,
+        "fundo": "azul_claro",
+        "formas": [
+          {
+            "tipo": "retangulo",
+            "cor": "marrom",
+            "de": [
+              46,
+              68
+            ],
+            "ate": [
+              54,
+              88
+            ]
+          },
+          {
+            "tipo": "poligono",
+            "cor": "verde",
+            "pontos": [
+              [
+                50,
+                10
+              ],
+              [
+                30,
+                42
+              ],
+              [
+                40,
+                42
+              ],
+              [
+                23,
+                62
+              ],
+              [
+                39,
+                62
+              ],
+              [
+                15,
+                80
+              ],
+              [
+                85,
+                80
+              ],
+              [
+                61,
+                62
+              ],
+              [
+                77,
+                62
+              ],
+              [
+                60,
+                42
+              ],
+              [
+                70,
+                42
+              ]
+            ]
+          },
+          {
+            "tipo": "circulo",
+            "cor": "amarelo",
+            "x": 50,
+            "y": 9,
+            "raio": 5
+          },
+          {
+            "tipo": "circulo",
+            "cor": "vermelho",
+            "x": 50,
+            "y": 38,
+            "raio": 3
+          },
+          {
+            "tipo": "circulo",
+            "cor": "amarelo",
+            "x": 38,
+            "y": 55,
+            "raio": 3
+          },
+          {
+            "tipo": "circulo",
+            "cor": "azul",
+            "x": 61,
+            "y": 55,
+            "raio": 3
+          },
+          {
+            "tipo": "circulo",
+            "cor": "vermelho",
+            "x": 35,
+            "y": 70,
+            "raio": 3
+          },
+          {
+            "tipo": "circulo",
+            "cor": "amarelo",
+            "x": 50,
+            "y": 68,
+            "raio": 3
+          },
+          {
+            "tipo": "circulo",
+            "cor": "vermelho",
+            "x": 66,
+            "y": 70,
+            "raio": 3
+          }
+        ]
+      },
+      "bytes_argumentos": 648,
+      "custo_usd": 0.0002254
+    },
+    "bolo": {
+      "pedido": "Desenhe um bolo de aniversário por quatro segundos.",
+      "modelo": "openai/gpt-6-luna",
+      "argumentos": {
+        "duracao_s": 4,
+        "fundo": "azul_claro",
+        "formas": [
+          {
+            "tipo": "retangulo",
+            "cor": "rosa",
+            "de": [
+              25,
+              58
+            ],
+            "ate": [
+              75,
+              82
+            ]
+          },
+          {
+            "tipo": "retangulo",
+            "cor": "amarelo",
+            "de": [
+              30,
+              42
+            ],
+            "ate": [
+              70,
+              58
+            ]
+          },
+          {
+            "tipo": "poligono",
+            "cor": "branco",
+            "pontos": [
+              [
+                30,
+                42
+              ],
+              [
+                35,
+                47
+              ],
+              [
+                40,
+                42
+              ],
+              [
+                45,
+                47
+              ],
+              [
+                50,
+                42
+              ],
+              [
+                55,
+                47
+              ],
+              [
+                60,
+                42
+              ],
+              [
+                65,
+                47
+              ],
+              [
+                70,
+                42
+              ],
+              [
+                70,
+                50
+              ],
+              [
+                30,
+                50
+              ]
+            ]
+          },
+          {
+            "tipo": "retangulo",
+            "cor": "branco",
+            "de": [
+              25,
+              58
+            ],
+            "ate": [
+              75,
+              65
+            ]
+          },
+          {
+            "tipo": "retangulo",
+            "cor": "vermelho",
+            "de": [
+              47,
+              25
+            ],
+            "ate": [
+              53,
+              42
+            ]
+          },
+          {
+            "tipo": "poligono",
+            "cor": "vermelho",
+            "pontos": [
+              [
+                43,
+                25
+              ],
+              [
+                50,
+                17
+              ],
+              [
+                57,
+                25
+              ]
+            ]
+          },
+          {
+            "tipo": "circulo",
+            "cor": "amarelo",
+            "x": 50,
+            "y": 14,
+            "raio": 4
+          },
+          {
+            "tipo": "circulo",
+            "cor": "vermelho",
+            "x": 38,
+            "y": 66,
+            "raio": 3
+          },
+          {
+            "tipo": "circulo",
+            "cor": "amarelo",
+            "x": 50,
+            "y": 66,
+            "raio": 3
+          },
+          {
+            "tipo": "circulo",
+            "cor": "azul",
+            "x": 62,
+            "y": 66,
+            "raio": 3
+          },
+          {
+            "tipo": "retangulo",
+            "cor": "marrom",
+            "de": [
+              20,
+              82
+            ],
+            "ate": [
+              80,
+              87
+            ]
+          }
+        ]
+      },
+      "bytes_argumentos": 799,
+      "custo_usd": 0.0002504
+    }
+  },
+  "observacao": "Quatro chamadas independentes ao OpenRouter com tool_choice forçado, sem catálogo. Todos os argumentos validaram e foram renderizados em prévia quadrada fora do Nano. Firmware e tela física não testados. Apenas textos sintéticos foram enviados."
+}
