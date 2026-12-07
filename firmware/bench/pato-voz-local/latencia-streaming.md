@@ -32,3 +32,7 @@ Medir cinco pares antes/depois num áudio externo, marcando o último som do usu
 ## Decisão de integração
 
 Depois dos ensaios de rede, Luiz escolheu **Luna como principal e Kokoro pf_dora como voz**. Gemma passa a reserva do texto; eSpeak continua como reserva de voz. [Comparação com a mesma voz](luna-vs-gemma.md). A revisão para a placa trata períodos transitórios sem bytes no SSE, faz uma nova tentativa de transcrição em falha de transporte e registra o modelo efetivamente servido. A pedido de Luiz não será exigida nova gravação ou cronômetro: o critério de aceitação agora é um turno completo na Nano, do microfone à reprodução, com confirmação de Luna e Kokoro no log. A tabela acústica preserva a linha de base; não deve ser preenchida com números internos ou com respostas interrompidas.
+
+## Teste funcional no hardware
+
+O Luna devolveu texto em streaming com HTTP 200 em um turno; nesse turno, duas chamadas ao Kokoro falharam antes dos cabeçalhos e o dispositivo usou o eSpeak. A revisão mantém Luna como principal e tenta nova conexão do Kokoro quando a primeira falha antes do áudio, liberando a conexão ociosa do LLM quando necessário. No reteste, Whisper retornou 200 e Kokoro completou o áudio da primeira frase com HTTP 200, mas o stream do Luna terminou com erro de transporte antes da confirmação de término. Não é validação de um turno completo. Ainda não se demonstrou a causa do erro intermitente. O firmware experimental continua provisionando Wi-Fi e chave só em RAM; não se mudou eFuse nem se persistiu a chave.
