@@ -36,3 +36,7 @@ Depois dos ensaios de rede, Luiz escolheu **Luna como principal e Kokoro pf_dora
 ## Teste funcional no hardware
 
 O Luna devolveu texto em streaming com HTTP 200 em um turno; nesse turno, duas chamadas ao Kokoro falharam antes dos cabeçalhos e o dispositivo usou o eSpeak. A revisão mantém Luna como principal e tenta nova conexão do Kokoro quando a primeira falha antes do áudio, liberando a conexão ociosa do LLM quando necessário. No reteste, Whisper retornou 200 e Kokoro completou o áudio da primeira frase com HTTP 200, mas o stream do Luna terminou com erro de transporte antes da confirmação de término. Não é validação de um turno completo. Ainda não se demonstrou a causa do erro intermitente. O firmware experimental continua provisionando Wi-Fi e chave só em RAM; não se mudou eFuse nem se persistiu a chave.
+
+### Validação da versão sequencial
+
+A Nano recebeu toda a resposta SSE do Luna, encerrou a conexão do LLM e só então chamou o Kokoro em uma única requisição. O PCM continuou em streaming. No teste funcional de Luiz, transcrição HTTP 200, `model=luna` HTTP 200, Kokoro HTTP 200, 499.200 bytes e `result=1`, sem início de reprodução local. O log de conclusão do worker externo usa um rótulo histórico de TTS local mesmo quando a reprodução foi inteiramente Kokoro; o modo de início e o resultado da rota confirmam a voz usada. Não houve nova rodada de cronometragem, como solicitado. A versão permanece na Nano.
